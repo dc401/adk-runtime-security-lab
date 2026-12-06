@@ -24,6 +24,12 @@ bash scripts/teardown.sh                       # destroy (type "teardown" to con
 5 minutes (`Database ID 'era-lab-db' is not available`), so the first apply retries every 2 minutes until it can.
 Re-running deploy is always safe: it adds only what's missing.
 
+**After a cleanup:** `cleanup_lab.sh --execute` deletes the resources without Terraform. When nothing is left, it backs
+up `~/.era-lab/state` to `~/.era-lab/backup/<time>/` and resets Path 1's progress, so the next run of either path deploys
+from scratch. Before every image build, deploy also re-creates the build service account, registry and bucket if
+something deleted them outside Terraform (`-target`, which never touches the deployed agent). Path 1 notices when
+`era-lab-agent` is gone and runs deploy again instead of skipping it.
+
 **Leftovers from an old or unfinished setup:** deploy first looks for `era-lab-*` resources that exist in the project
 but are not in the Terraform state (a deleted `~/.era-lab`, a closed tab mid-teardown, an older copy of the lab). It
 deletes them and recreates them cleanly, so you never see `Error 409: already exists`. Only this lab's exact names

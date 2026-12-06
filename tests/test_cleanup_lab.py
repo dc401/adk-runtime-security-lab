@@ -8,6 +8,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import cleanup_lab  # noqa: E402
+import tempfile  # noqa: E402
+
+# Never touch the real ~/.era-lab or infra/ state from tests.
+cleanup_lab.STATE_HOME = Path(tempfile.mkdtemp())
+cleanup_lab.LAB = Path(tempfile.mkdtemp())
 
 P = "my-lab-project"
 LAB_LABELS = {"lab": "exposure-response-lab", "managed-by": "terraform"}
@@ -151,9 +156,10 @@ def test_leftovers_are_only_unmanaged_resources_with_the_exact_prefix():
                                 ("adk-rem-app", {})],
                       buckets=[(f"{P}-era-lab-build", {})], databases=["era-lab-db", "(default)"],
                       sas=["era-lab-agent-sa", "era-lab-sim-sa"])
-    state = json.dumps({"values": {"root_module": {"resources": [
-        {"values": {"name": "era-lab-mock"}},
-        {"values": {"account_id": "era-lab-agent-sa", "email": f"era-lab-agent-sa@{P}.iam.gserviceaccount.com"}}]}}})
+    state = json.dumps({"version": 4, "resources": [
+        {"type": "google_cloud_run_v2_service", "instances": [{"attributes": {"name": "era-lab-mock"}}]},
+        {"type": "google_service_account", "instances": [{"attributes": {
+            "account_id": "era-lab-agent-sa", "email": f"era-lab-agent-sa@{P}.iam.gserviceaccount.com"}}]}]})
     managed = cleanup_lab.state_names(state)
     names = sorted(r["name"] for r in cleanup_lab.leftovers(cloud, P, "era-lab", managed))
     assert names == sorted(["era-lab-agent", f"{P}-era-lab-build", "era-lab-db", "era-lab-sim-sa"])
@@ -163,3 +169,19 @@ def test_no_state_means_every_lab_named_resource_is_a_leftover():
     cloud = FakeCloud(services=[("era-lab-agent", {})], databases=["era-lab-db"])
     assert cleanup_lab.state_names("") == set()
     assert len(cleanup_lab.leftovers(cloud, P, "era-lab", set())) == 2
+
+
+def test_unreadable_state_means_nothing_is_a_leftover():
+    assert cleanup_lab.state_names("{not json") is None
+    assert cleanup_lab.state_names('{"version": 4}') is None
+
+
+def test_full_cleanup_resets_state_and_path1_progress_so_both_paths_redeploy():
+    (cleanup_lab.STATE_HOME / "state").mkdir(parents=True, exist_ok=True)
+    (cleanup_lab.STATE_HOME / "state" / "terraform.tfstate").write_text("{}")
+    (cleanup_lab.STATE_HOME / "auto_run.state.json").write_text('{"done": ["bootstrap", "deploy"]}')
+    cloud = FakeCloud(services=[("era-lab-agent", LAB_LABELS)], databases=["era-lab-db"])
+    assert cleanup_lab.main(["--project", P, "--execute", "--yes", P], run=cloud, sleep=_quiet, out=_quiet) == 0
+    assert not (cleanup_lab.STATE_HOME / "state" / "terraform.tfstate").exists()
+    assert not (cleanup_lab.STATE_HOME / "auto_run.state.json").exists()
+    assert list((cleanup_lab.STATE_HOME / "backup").glob("*/terraform.tfstate"))

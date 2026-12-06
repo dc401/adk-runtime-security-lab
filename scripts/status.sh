@@ -34,3 +34,4 @@ PY
 [[ -f "$LOG" ]] && { echo "--- last lines of $LOG"; tail -n 5 "$LOG"; }
 echo "--- clean up (either path): bash scripts/teardown.sh --what-if, then bash scripts/teardown.sh, then bash scripts/run.sh remains"
 echo "    if teardown fails: bash scripts/cleanup_lab.sh (dry run), then bash scripts/cleanup_lab.sh --execute"
+echo "    start again afterwards: the same command as before (bash scripts/auto_run.sh, or bash scripts/notebook.sh then Part 7)"

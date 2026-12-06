@@ -57,5 +57,8 @@ cat <<'EOF'
    bash scripts/cleanup_lab.sh --execute # deletes; type the project id to confirm
  Python equivalents: .venv/bin/python scripts/lab.py teardown | remains,
                      .venv/bin/python scripts/cleanup_lab.py [--execute]
+ Start again later (after either one): run the same command as before,
+   Path 1: bash scripts/auto_run.sh    Path 2: bash scripts/notebook.sh, then Part 7
+   Deploy re-creates everything; leftovers from old setups are cleared first.
 ==================================================================================
 EOF

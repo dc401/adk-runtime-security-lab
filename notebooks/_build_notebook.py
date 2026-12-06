@@ -580,6 +580,7 @@ if RUN_FORCED_CLEANUP:
     H.py("scripts/cleanup_lab.py", "--project", project, "--execute", "--yes", project)
 else:
     print("Not run (RUN_FORCED_CLEANUP = False). Needed only when teardown failed. Preview: the cell above.")'''))
+C.append(md("""**Start again later?** After a teardown or cleanup, start again with the same command as before: Path 1 `bash scripts/auto_run.sh`, Path 2 `bash scripts/notebook.sh` and then the Part 7 deploy cell. Deploy re-creates everything, including the service accounts and Firestore. If it has to re-create Firestore, it waits about 5 minutes."""))
 # ------------------------------------------------------------------ part 9
 C.append(md("""---
 ## Part 9 · Exercises

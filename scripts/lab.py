@@ -52,6 +52,13 @@ PY = sys.executable
 TF_KEEP = r"(successfully initialized|Apply complete|Destroy complete|No changes|Plan:|Error|error|Warning: |│)"
 
 
+# What `gcloud builds submit` needs (infra/main.tf, infra/iam.tf). Applied with -target before every build, so a
+# build service account deleted outside Terraform is re-created instead of failing with iam.serviceAccounts.get.
+BUILD_PREREQS = ["google_service_account.build", "google_artifact_registry_repository.lab", "google_storage_bucket.build_source",
+                 "google_artifact_registry_repository_iam_member.build_pushes_images", "google_storage_bucket_iam_member.build_reads_source",
+                 "google_project_iam_member.build_logs", "google_service_account_iam_member.operators_build_as_build_sa"]
+
+
 # ---------------------------------------------------------------- output
 def log(text: str = "") -> None:
     """Print and append to logs/run.log (the record of what happened)."""
@@ -238,7 +245,10 @@ def clear_leftovers(tf: str) -> bool:
     sys.path.insert(0, str(LAB / "scripts"))
     import cleanup_lab
     log(f"   checking the project for {PREFIX}-* leftovers from an earlier setup (about 30 s)")
-    managed = cleanup_lab.state_names(capture([tf, f"-chdir={INFRA}", "show", "-json", "-no-color"]))
+    managed = cleanup_lab.state_names(TF_STATE.read_text(encoding="utf-8") if TF_STATE.exists() else "")
+    if managed is None:
+        mark(None, f"could not read {TF_STATE}, so nothing is treated as a leftover (deleting nothing)")
+        return True
     old = cleanup_lab.leftovers(cleanup_lab.gcloud, project(), PREFIX, managed)
     if not old:
         mark(True, "no leftovers from an earlier setup")
@@ -274,29 +284,45 @@ def deploy() -> bool:
     state = capture([tf, f"-chdir={INFRA}", "state", "list"])
     if "google_artifact_registry_repository.lab" not in state:
         log("   base resources first (APIs, Firestore, service accounts, registry, build bucket, metric)")
-        for attempt in range(1, 4):   # a brand-new project's APIs, or a just-deleted Firestore name, can need a few minutes
-            if sh([tf, f"-chdir={INFRA}", "apply", "-auto-approve", "-input=false", "-no-color", "-lock-timeout=120s", "-var=agent_image=",
-                   "-var=deploy_agent=false"], keep_pattern=TF_KEEP) == 0:
-                break
-            if attempt == 3:
-                mark(False, "base apply failed 3 times: see logs/run.log, then run the same command again")
-                return False
-            log(f"   base apply attempt {attempt} failed; retrying in 2 minutes (new APIs and a reused Firestore name can take a few minutes)")
-            time.sleep(120)
+        base = ["-var=agent_image=", "-var=deploy_agent=false"]
+    else:
+        # The state says the base exists, but something may have deleted parts of it since (a manual cleanup, a
+        # console click). Re-create just what the image build needs; this never touches the deployed agent.
+        log("   checking the build identity, registry and build bucket (re-creates any that were deleted outside Terraform)")
+        base = [f"-target={t}" for t in BUILD_PREREQS]
+    for attempt in range(1, 4):   # a brand-new project's APIs, or a just-deleted Firestore name, can need a few minutes
+        if sh([tf, f"-chdir={INFRA}", "apply", "-auto-approve", "-input=false", "-no-color", "-lock-timeout=120s", *base],
+              keep_pattern=TF_KEEP) == 0:
+            break
+        if attempt == 3:
+            mark(False, "base apply failed 3 times: see logs/run.log, then run the same command again")
+            return False
+        log(f"   base apply attempt {attempt} failed; retrying in 2 minutes (new APIs and a reused Firestore name can take a few minutes)")
+        time.sleep(120)
     tag = "v" + dt.datetime.now().strftime("%Y%m%d-%H%M")
     image = f"{REGION}-docker.pkg.dev/{project()}/{PREFIX}/agent:{tag}"
     log(f"   building the image as era-lab-build-sa: {image}")
-    if sh(["gcloud", "builds", "submit", ".", "--config", "cloudbuild.yaml", "--region", REGION, "--project", project(),
-           "--gcs-source-staging-dir", f"gs://{project()}-{PREFIX}-build/source", "--substitutions", f"_IMAGE={image},_BUILD_SA={PREFIX}-build-sa"],
-          keep_pattern=r"(ERROR|FAILURE|STATUS|SUCCESS|DONE)") != 0:
-        mark(False, "image build failed")
-        return False
+    for attempt in range(1, 3):   # a just-created service account can take a minute before Cloud Build can see it
+        if sh(["gcloud", "builds", "submit", ".", "--config", "cloudbuild.yaml", "--region", REGION, "--project", project(),
+               "--gcs-source-staging-dir", f"gs://{project()}-{PREFIX}-build/source", "--substitutions", f"_IMAGE={image},_BUILD_SA={PREFIX}-build-sa"],
+              keep_pattern=r"(ERROR|FAILURE|STATUS|SUCCESS|DONE)") == 0:
+            break
+        if attempt == 2:
+            mark(False, "image build failed twice: see logs/run.log, then run the same command again")
+            return False
+        log("   build failed; retrying once in 60 s (a new service account takes a minute to be visible)")
+        time.sleep(60)
     _set_tfvar("agent_image", f'"{image}"')
     _set_tfvar("deploy_agent", "true")
-    if sh([tf, f"-chdir={INFRA}", "apply", "-auto-approve", "-input=false", "-no-color", "-lock-timeout=120s"],
-          keep_pattern=TF_KEEP) != 0:
-        mark(False, "apply failed")
-        return False
+    for attempt in range(1, 4):   # re-creating a deleted Firestore database waits for its name to be free (about 5 min)
+        if sh([tf, f"-chdir={INFRA}", "apply", "-auto-approve", "-input=false", "-no-color", "-lock-timeout=120s"],
+              keep_pattern=TF_KEEP) == 0:
+            break
+        if attempt == 3:
+            mark(False, "apply failed 3 times: see logs/run.log, then run the same command again")
+            return False
+        log(f"   apply attempt {attempt} failed; retrying in 2 minutes")
+        time.sleep(120)
     for name in ("agent_url", "mock_lab_url"):
         url = tf_output(name)
         code = capture(["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", url]) if url.startswith("https") else ""
@@ -487,6 +513,13 @@ def _md_to_html(md: str) -> str:
     return f"<!doctype html><meta charset='utf-8'><title>Lab run report</title><style>{style}</style>" + "".join(out)
 
 
+def reset_progress(why: str) -> None:
+    """Forget Path 1's finished steps, so the next run (either path) deploys again instead of skipping deploy."""
+    if STATE.exists():
+        STATE.unlink()
+        log(f"   {why}: Path 1 progress reset, so the next run deploys again")
+
+
 def teardown(yes: bool = False, what_if: bool = False, purge_logs: bool = False, fallback: bool = False) -> bool:
     banner("9", "Teardown", "delete everything Terraform created so nothing keeps running or billing; then report what remains")
     tf = terraform()
@@ -534,7 +567,9 @@ def teardown(yes: bool = False, what_if: bool = False, purge_logs: bool = False,
             if TFVARS.exists():
                 _set_tfvar("deploy_agent", "false")
                 _set_tfvar("agent_image", '""')
-            mark(rc == 0, "teardown complete; wait about 5 min before deploying again (Firestore name reuse)" if rc == 0
+            if rc == 0:
+                reset_progress("teardown complete")
+            mark(rc == 0, "teardown complete. To start again later, run the same Path 1 or Path 2 command: deploy re-creates everything" if rc == 0
                  else "TEARDOWN INCOMPLETE after 5 attempts")
             if rc != 0:
                 return cleanup_lab(execute=yes and fallback, what_if=False)
@@ -549,6 +584,7 @@ def cleanup_lab(execute: bool, what_if: bool = False) -> bool:
     Unattended only from Path 1 with --auto-teardown; otherwise a dry run and the command to run."""
     if execute and not what_if:
         log("   falling back to scripts/cleanup_lab.py (finds the lab by label and name, no Terraform state needed)")
+        reset_progress("cleanup")
         return sh([PY, "scripts/cleanup_lab.py", "--project", project(), "--execute", "--yes", project()]) == 0
     sh([PY, "scripts/cleanup_lab.py", "--project", project()])
     log("   To delete what's listed:  bash scripts/cleanup_lab.sh --execute")
@@ -562,6 +598,10 @@ STEPS = ["bootstrap", "deploy", "simulate_start", "suites", "demos", "evals", "d
 def auto(args) -> int:
     """Path 1: every step in order, narrated; resumes after a Cloud Shell timeout (logs/auto_run.state.json)."""
     done = [] if args.restart or not STATE.exists() else json.loads(STATE.read_text(encoding="utf-8")).get("done", [])
+    if "deploy" in done and subprocess.run(["gcloud", "run", "services", "describe", f"{PREFIX}-agent", "--region", REGION,
+                                            "--project", project(), "--format=value(metadata.name)"], capture_output=True).returncode != 0:
+        log(f"   {PREFIX}-agent is gone (a teardown or cleanup since the last run): starting again from deploy")
+        done = [d for d in done if d == "bootstrap"]
     set_status(state="running", step="start", done=list(done), started=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
     log(f"\n\033[1mExposure Response Lab · Path 1 (fully automated) · {dt.datetime.now():%Y-%m-%d %H:%M}\033[0m")
     log("Runtime security done inside the agent framework (ADK), portable to any cloud and any model; GCP only hosts it.")

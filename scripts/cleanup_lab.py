@@ -140,9 +140,13 @@ def lab_resources(run, project: str) -> tuple[list[dict], list[dict]]:
     return mine, others
 
 
-def state_names(tf_show_json: str) -> set[str]:
-    """Every name the Terraform state manages (from `terraform show -json`): short names, account ids, display names."""
+def state_names(state_text: str) -> set[str] | None:
+    """Every name a Terraform state file manages (short names, account ids, display names), read straight from the
+    state JSON so no provider or network is needed. '' (no state yet) gives an empty set; an unreadable state gives
+    None, and callers must then delete nothing."""
     names: set[str] = set()
+    if not state_text.strip():
+        return names
 
     def walk(node):
         if isinstance(node, dict):
@@ -154,9 +158,12 @@ def state_names(tf_show_json: str) -> set[str]:
             for item in node:
                 walk(item)
     try:
-        walk((json.loads(tf_show_json or "{}").get("values") or {}).get("root_module") or {})
+        state = json.loads(state_text)
     except json.JSONDecodeError:
-        pass
+        return None
+    if not isinstance(state, dict) or "resources" not in state:
+        return None
+    walk(state["resources"])
     return names
 
 
@@ -280,6 +287,15 @@ def main(argv=None, run=gcloud, ask=input, sleep=time.sleep, out=print) -> int:
         return 0
     left, _ = lab_resources(run, project)
     remains_report(left, out)
+    if mine and not left:
+        # Everything is gone, so the local Terraform state and Path 1's progress describe a lab that no longer exists.
+        # Back them up and clear them, so the next Path 1 or Path 2 run deploys from scratch.
+        reset_local_state(out)
+        progress = STATE_HOME / "auto_run.state.json"
+        if progress.exists():
+            progress.unlink()
+            out(f"  reset Path 1 progress ({progress})")
+        out("  To use the lab again, run the same Path 1 or Path 2 command: deploy re-creates everything.")
     return 0 if not left else 1
 
 

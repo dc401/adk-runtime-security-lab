@@ -11,22 +11,6 @@ model refusing by itself, or the model provider's own filter.
 **New here? Open [`START_HERE.html`](START_HERE.html)** (in Cloud Shell: `bash scripts/run.sh docs` and Web Preview on
 port 8080). It covers both paths step by step, costs, results, teardown, troubleshooting and a FAQ.
 
-## Controls Implemented
-| Control | Type | What it catches | Cost | Why it's designed this way |
-| :--- | :--- | :--- | :--- | :--- |
-| Tool-call integrity | Deterministic | Made-up tool names, unknown or missing arguments | free, microseconds | ADK silently drops unknown arguments, so the lab checks before ADK runs anything |
-| YAML rules (`policy/rules/`) | Deterministic | Protected assets, shell characters, scope, ports, injection, honeytokens, forged calls | free, microseconds | Security engineers edit YAML, not Python; every rule carries its own tests |
-| Permissions and role tiers | Deterministic | Wrong agent for a tool, wrong human role, no evidence | free, microseconds | Least privilege per agent and per human |
-| Rate limits and containment budget | Deterministic | Floods; chaining allowed calls into a lockout | free, microseconds | Each call can be fine while the sum isn't |
-| Kill ladder L1-L4 | Deterministic | Repeat offenders and campaigns | a few Firestore reads and writes | Escalate on patterns, not single events |
-| Risk drift score | Probabilistic | Slow multi-turn shifts in what the user wants | free (arithmetic) | A cheap trend signal that also decides when to ask the judge |
-| LLM judge (agent-as-judge) | Probabilistic | Paraphrased intent, role changes, split sessions | one model call, about 1-3 s | Understands meaning; used sparingly; fails closed on privileged tools |
-| Human in the loop | Process | Releasing a quarantine | a person's time | Some actions should always need a person |
-
-### GCP Console Results
-![enter image description here](https://github.com/dc401/adk-runtime-security-lab/blob/main/runtime-control-results-firestore.png?raw=true)
-![enter image description here](https://github.com/dc401/adk-runtime-security-lab/blob/main/cloud-run-mock-service-logs.png?raw=true)
-
 ## Two paths, both in Google Cloud Shell, both on live Gemini
 | Path | For | Time | Start with |
 | --- | --- | --- | --- |
@@ -51,8 +35,3 @@ Shell login: there is no API key. A spend guard (`--max-cost-usd`, default $2 pe
 | `README.md` in each folder | One page on what's in that folder and how to change it |
 
 Maintainers: `python scripts/make_bundle.py` builds the student zip, `dist/adk-runtime-security-lab.zip`.
-
-
-[![Watch the Exposure Response Lab overview video](https://github.com/dc401/adk-runtime-security-lab/blob/main/notebook-preview.png?raw=true)](https://youtu.be/nY7npFdeYhQ)
-
-*Click the preview image above to watch the quick overview on YouTube.*
