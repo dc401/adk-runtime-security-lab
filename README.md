@@ -53,6 +53,6 @@ Shell login: there is no API key. A spend guard (`--max-cost-usd`, default $2 pe
 Maintainers: `python scripts/make_bundle.py` builds the student zip, `dist/adk-runtime-security-lab.zip`.
 
 
-[![Watch the Exposure Response Lab overview video](https://github.com/dc401/adk-runtime-security-lab/blob/main/notebook-preview.png?raw=true)](https://www.youtube.com/watch?v=8VhD_byAz8I)
+[![Watch the Exposure Response Lab overview video](https://github.com/dc401/adk-runtime-security-lab/blob/main/notebook-preview.png?raw=true)](https://youtu.be/nY7npFdeYhQ)
 
 *Click the preview image above to watch the quick overview on YouTube.*
