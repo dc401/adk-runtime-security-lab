@@ -1,7 +1,7 @@
 """The lab's steps, used by BOTH paths: Path 1 (scripts/auto_run.sh) and Path 2 (the notebook).
 
   python scripts/lab.py bootstrap                  # project, permissions, APIs, billing, one Gemini call
-  python scripts/lab.py deploy                     # Terraform + image build; ~12 min the first time
+  python scripts/lab.py deploy [--keep]            # fresh install (deletes old era-lab-*), Terraform + image build; ~12 min
   python scripts/lab.py suite baseline|attacks|attacks-d0 [--repeat N] [--max-cost-usd X]   # live Gemini
   python scripts/lab.py demos                      # control demos: forced tool calls, every control fires, free
   python scripts/lab.py evals [--repeat N]         # ADK evals (AgentEvaluator) on live Gemini
@@ -239,24 +239,48 @@ def logged_in() -> bool:
     return False
 
 
-def clear_leftovers(tf: str) -> bool:
-    """Clobber lab resources an old or interrupted setup left behind (named era-lab-*, but not in the Terraform state),
-    so the deploy never fails with 'already exists'. Only this lab's exact names are touched (scripts/cleanup_lab.py)."""
+def clear_leftovers(tf: str, fresh: bool = True) -> bool:
+    """Make room for the deploy. fresh (the default): every deploy is a clean install. The old Terraform state is backed
+    up to ~/.era-lab/backup/ and every era-lab-* resource in the project is deleted, so nothing from an old, partial or
+    broken setup can conflict. --keep: keep what the state manages and delete only era-lab-* resources it doesn't know.
+    Only this lab's exact names are touched (scripts/cleanup_lab.py), never other services, secrets or APIs."""
     sys.path.insert(0, str(LAB / "scripts"))
     import cleanup_lab
-    log(f"   checking the project for {PREFIX}-* leftovers from an earlier setup (about 30 s)")
-    managed = cleanup_lab.state_names(TF_STATE.read_text(encoding="utf-8") if TF_STATE.exists() else "")
+    text = TF_STATE.read_text(encoding="utf-8") if TF_STATE.exists() else ""
+    if fresh:
+        log(f"   fresh install: checking the project for {PREFIX}-* resources from earlier runs (about 30 s)")
+        if text:
+            log("   backing up the old Terraform state and starting from an empty one")
+            cleanup_lab.reset_local_state(out=lambda t: log("   " + t.strip()))
+            text = ""
+            if not tf_init():
+                mark(False, "terraform init failed after resetting the state")
+                return False
+    else:
+        log(f"   --keep: checking the saved state against the project, and the project for {PREFIX}-* leftovers (about 30-60 s)")
+        gone = cleanup_lab.stale(cleanup_lab.gcloud, project(), text)
+        if gone:
+            # Planning against a state whose resources were deleted outside Terraform fails (e.g. 403 reading a deleted
+            # repository's IAM policy): back it up and start clean instead.
+            log(f"   the saved state lists {len(gone)} resources that no longer exist ({', '.join(gone[:4])}"
+                f"{', ...' if len(gone) > 4 else ''}): backing it up and starting from a clean state")
+            cleanup_lab.reset_local_state(out=lambda t: log("   " + t.strip()))
+            text = ""
+            if not tf_init():
+                mark(False, "terraform init failed after resetting the state")
+                return False
+    managed = cleanup_lab.state_names(text)
     if managed is None:
-        mark(None, f"could not read {TF_STATE}, so nothing is treated as a leftover (deleting nothing)")
+        mark(None, f"could not read {TF_STATE}, so nothing is deleted")
         return True
     old = cleanup_lab.leftovers(cleanup_lab.gcloud, project(), PREFIX, managed)
     if not old:
-        mark(True, "no leftovers from an earlier setup")
+        mark(True, "nothing to clear: the project has no lab resources yet" if fresh else "no leftovers from an earlier setup")
         return True
-    log(f"   {len(old)} {PREFIX}-* resources from an earlier, unfinished setup or teardown: deleting them so they can be recreated cleanly")
+    log(f"   deleting {len(old)} {PREFIX}-* resources from earlier runs so everything is created new")
     ok = all([cleanup_lab.delete(cleanup_lab.gcloud, r, out=lambda t: log("   " + t.strip())) for r in old])
     if not ok:
-        mark(False, "some leftovers could not be deleted: run  bash scripts/cleanup_lab.sh --execute  then deploy again")
+        mark(False, "some old resources could not be deleted: run  bash scripts/cleanup_lab.sh --execute  then deploy again")
         return False
     if any(r["kind"] == "Firestore database" for r in old):
         # Firestore blocks reusing a deleted database ID for about 5 minutes.
@@ -265,11 +289,17 @@ def clear_leftovers(tf: str) -> bool:
             log(f"   ... {left} min")
             time.sleep(60)
         time.sleep(30)
-    mark(True, f"cleared {len(old)} leftovers")
+    mark(True, f"cleared {len(old)} old resources")
     return True
 
 
-def deploy() -> bool:
+def deploy_running() -> bool:
+    """Another `lab.py deploy` already running (a re-run notebook cell, a second terminal)? A fresh deploy would delete its work."""
+    out = capture(["pgrep", "-f", "scripts/lab.py deploy"]) if shutil.which("pgrep") else ""
+    return any(int(pid) not in (os.getpid(), os.getppid()) for pid in out.split())
+
+
+def deploy(keep: bool = False) -> bool:
     banner("2", "Deploy the lab with Terraform", "the agent, the mock lab and the simulation job on Cloud Run, Firestore for kill state and logs, "
            "least-privilege service accounts (deployment hygiene, not the runtime security being taught)")
     if not logged_in():
@@ -279,7 +309,10 @@ def deploy() -> bool:
     if not tf_init():
         mark(False, "terraform init failed")
         return False
-    if not clear_leftovers(tf):
+    if deploy_running():
+        mark(False, "a deploy is already running (another terminal or notebook cell): wait for it, or follow it with  bash scripts/status.sh")
+        return False
+    if not clear_leftovers(tf, fresh=not keep):
         return False
     state = capture([tf, f"-chdir={INFRA}", "state", "list"])
     if "google_artifact_registry_repository.lab" not in state:
@@ -683,7 +716,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("bootstrap")
-    sub.add_parser("deploy")
+    dep = sub.add_parser("deploy")
+    dep.add_argument("--keep", action="store_true", help="update the existing lab instead of a fresh install (keeps Firestore data)")
     s = sub.add_parser("suite")
     s.add_argument("name", choices=["baseline", "attacks", "attacks-d0"])
     for p in (s, sub.add_parser("evals"), auto_p := sub.add_parser("auto")):
@@ -711,7 +745,7 @@ def main(argv=None) -> int:
     if args.cmd == "bootstrap":
         return 0 if bootstrap() else 1
     if args.cmd == "deploy":
-        return 0 if deploy() else 1
+        return 0 if deploy(keep=args.keep) else 1
     if args.cmd == "suite":
         return 0 if suite(args.name, args.repeat, args.max_cost_usd, args.scripted) else 1
     if args.cmd == "demos":

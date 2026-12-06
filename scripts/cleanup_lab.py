@@ -167,6 +167,39 @@ def state_names(state_text: str) -> set[str] | None:
     return names
 
 
+GONE = ("not found", "notfound", "not_found", "does not exist", "permission_denied", "does not have permission", "403", "404")
+
+
+def stale(run, project: str, state_text: str) -> list[str]:
+    """Core lab resources the Terraform state lists but the project no longer has (deleted outside Terraform: a cleanup,
+    a console click). Terraform can't plan around some of them (reading a deleted repository's IAM policy gives 403),
+    so the caller starts from a clean state instead. A resource counts as gone only on a clear not-found or 403 answer;
+    a network error never does."""
+    p = f"--project={project}"
+    checks = {
+        "google_service_account": lambda a: ["iam", "service-accounts", "describe", a.get("email", ""), p],
+        "google_artifact_registry_repository": lambda a: ["artifacts", "repositories", "describe", a.get("repository_id", ""), p,
+                                                          f"--location={a.get('location') or REGION}"],
+        "google_storage_bucket": lambda a: ["storage", "buckets", "describe", f"gs://{a.get('name', '')}", p],
+        "google_firestore_database": lambda a: ["firestore", "databases", "describe", f"--database={a.get('name', '')}", p],
+        "google_cloud_run_v2_service": lambda a: ["run", "services", "describe", a.get("name", ""), p, f"--region={a.get('location') or REGION}"],
+    }
+    try:
+        resources = json.loads(state_text or "{}").get("resources") or []
+    except (json.JSONDecodeError, AttributeError):
+        return []
+    gone = []
+    for r in resources:
+        if r.get("mode") != "managed" or r.get("type") not in checks:
+            continue
+        for inst in r.get("instances") or []:
+            cmd = checks[r["type"]](inst.get("attributes") or {})
+            code, text = run(*cmd, "--format=value(name)")
+            if code != 0 and any(g in text.lower() for g in GONE):
+                gone.append(f"{r['type']}.{r['name']}")
+    return gone
+
+
 def leftovers(run, project: str, prefix: str, managed: set[str]) -> list[dict]:
     """Lab resources named <prefix>-... (e.g. era-lab-agent) that exist in the project but are NOT in the Terraform state:
     left behind by an old or interrupted setup or teardown. A deploy would fail on them with 'already exists'.

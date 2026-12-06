@@ -59,6 +59,6 @@ cat <<'EOF'
                      .venv/bin/python scripts/cleanup_lab.py [--execute]
  Start again later (after either one): run the same command as before,
    Path 1: bash scripts/auto_run.sh    Path 2: bash scripts/notebook.sh, then Part 7
-   Deploy re-creates everything; leftovers from old setups are cleared first.
+   Every deploy is a fresh install: old era-lab-* resources are deleted first.
 ==================================================================================
 EOF

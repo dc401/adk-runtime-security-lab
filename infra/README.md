@@ -24,16 +24,19 @@ bash scripts/teardown.sh                       # destroy (type "teardown" to con
 5 minutes (`Database ID 'era-lab-db' is not available`), so the first apply retries every 2 minutes until it can.
 Re-running deploy is always safe: it adds only what's missing.
 
-**After a cleanup:** `cleanup_lab.sh --execute` deletes the resources without Terraform. When nothing is left, it backs
-up `~/.era-lab/state` to `~/.era-lab/backup/<time>/` and resets Path 1's progress, so the next run of either path deploys
-from scratch. Before every image build, deploy also re-creates the build service account, registry and bucket if
-something deleted them outside Terraform (`-target`, which never touches the deployed agent). Path 1 notices when
-`era-lab-agent` is gone and runs deploy again instead of skipping it.
+**Every deploy is a fresh install (default).** Before Terraform runs, deploy backs up `~/.era-lab/state` to
+`~/.era-lab/backup/<time>/`, then deletes every `era-lab-*` resource in the project (an old zip, a partial setup, a
+cleanup that missed something, a state that no longer matches). Then it creates everything new, so students never hit
+`409 already exists` or `403` from a stale state. Only this lab's exact names count. Other Cloud Run services, secrets
+and APIs are never touched. If it deleted the Firestore database, it waits about 5 minutes for the name to be free.
+A deploy refuses to start while another one is running.
 
-**Leftovers from an old or unfinished setup:** deploy first looks for `era-lab-*` resources that exist in the project
-but are not in the Terraform state (a deleted `~/.era-lab`, a closed tab mid-teardown, an older copy of the lab). It
-deletes them and recreates them cleanly, so you never see `Error 409: already exists`. Only this lab's exact names
-count; nothing else in the project is touched. If it deletes the Firestore database, it waits about 5 minutes first.
+To update a running lab instead (keeps Firestore data, a little faster): `python scripts/lab.py deploy --keep`. That mode
+deletes only `era-lab-*` resources Terraform doesn't track, starts clean if the state lists deleted resources, and
+re-creates the build service account, registry and bucket if they're missing.
+
+**After a teardown or cleanup:** run the same Path 1 or Path 2 command as before. Teardown and `cleanup_lab.sh --execute`
+also reset Path 1's progress, and Path 1 runs deploy again whenever `era-lab-agent` is gone.
 
 ## Names, labels, state
 See [`../MAINTAINING.md`](../MAINTAINING.md#names-labels-and-where-the-state-lives). In short: every name comes from

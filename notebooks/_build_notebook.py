@@ -484,8 +484,10 @@ security controls live in the ADK plugins and would work the same on any host.
 
 Both service URLs are IAM-gated: anonymous requests get HTTP 403.
 
-The deploy runs **in the background** (about 12 minutes the first time) and this cell follows its log. If the browser
-disconnects, the deploy keeps going: re-run the `tail` cell to keep watching."""))
+The deploy runs **in the background** (about 12 minutes) and this cell follows its log. It is a **fresh install**: it
+first deletes every `era-lab-*` resource left from earlier runs (and their Firestore data), then creates everything new.
+If the browser disconnects, the deploy keeps going: run `H.tail(H.lab_root() / "logs" / "bg_deploy.log")` to keep
+watching. Re-running this cell while a deploy runs is refused, so it can't wipe its own work."""))
 C.append(code('''if RUN_DEPLOY:
     deploy_log = H.lab_bg("deploy")
     H.tail(deploy_log, minutes=30)

@@ -185,3 +185,22 @@ def test_full_cleanup_resets_state_and_path1_progress_so_both_paths_redeploy():
     assert not (cleanup_lab.STATE_HOME / "state" / "terraform.tfstate").exists()
     assert not (cleanup_lab.STATE_HOME / "auto_run.state.json").exists()
     assert list((cleanup_lab.STATE_HOME / "backup").glob("*/terraform.tfstate"))
+
+
+def test_stale_state_is_detected_only_on_a_clear_not_found_or_403():
+    state = json.dumps({"resources": [
+        {"mode": "managed", "type": "google_service_account", "name": "build",
+         "instances": [{"attributes": {"email": f"era-lab-build-sa@{P}.iam.gserviceaccount.com"}}]},
+        {"mode": "managed", "type": "google_artifact_registry_repository", "name": "lab",
+         "instances": [{"attributes": {"repository_id": "era-lab", "location": "us-central1"}}]},
+        {"mode": "managed", "type": "google_storage_bucket", "name": "build_source",
+         "instances": [{"attributes": {"name": f"{P}-era-lab-build"}}]}]})
+    answers = {"service-accounts": (1, "ERROR: NOT_FOUND: Unknown service account"),
+               "repositories": (1, "ERROR: (gcloud.artifacts.repositories.describe) PERMISSION_DENIED: 403"),
+               "buckets": (1, "ERROR: connection reset by peer")}
+
+    def run(*a):
+        return next(v for k, v in answers.items() if k in a)
+    assert cleanup_lab.stale(run, P, state) == ["google_service_account.build", "google_artifact_registry_repository.lab"]
+    assert cleanup_lab.stale(lambda *a: (0, "x"), P, state) == []
+    assert cleanup_lab.stale(run, P, "") == []
