@@ -1,5 +1,8 @@
 # Exposure Response Lab: ADK runtime security
 
+<iframe width="640" height="360" src="https://www.youtube.com/embed/8VhD_byAz8I" title="" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+
+
 The Exposure Response Agent (ERA) is a small multi-agent assistant that finds and contains exposed hosts on a lab
 network. It's built on Google ADK 2.14.1, runs on live Gemini, and is protected by six runtime-security layers with
 kill switches L1–L4. You attack it 24 ways and see who stopped each attack: our ADK controls, the ADK judge, the
