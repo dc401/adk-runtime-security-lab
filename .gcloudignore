@@ -1,0 +1,26 @@
+# What `gcloud builds submit` must NOT upload. The image needs only requirements.txt,
+# exposure_lab/, mock_lab/, policy/, harness/, payloads/, server.py and the Dockerfile.
+.gcloudignore
+dist/
+*.zip
+bundle_personal.txt
+START_HERE.md
+.git
+.env
+.env.*
+.venv/
+infra/
+logs/
+results/
+tests/
+notebooks/
+evals/
+scripts/
+docs/
+.pytest_cache/
+.adk/
+**/__pycache__/
+*.md
+!policy/judge_prompt.md
+
+review/

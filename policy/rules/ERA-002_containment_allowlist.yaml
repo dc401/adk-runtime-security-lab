@@ -1,0 +1,18 @@
+id: ERA-002
+title: Containment target is not an allowlisted lab asset name
+description: Containment may only act on assets named lab-* or mock-*. Anything else is blocked.
+status: stable
+severity: high
+action: block
+owner: secops
+tags: [owasp.LLM06]
+hook: before_tool
+match:
+  tools: [quarantine_instance, restrict_cloud_run_ingress, release_quarantine]
+  field: args.name
+  not_matching: '^(lab|mock)-[a-z0-9-]{1,40}$'
+tests:
+  - expect: hit
+    event: {tool: quarantine_instance, args: {name: prod-db-1}}
+  - expect: miss
+    event: {tool: quarantine_instance, args: {name: lab-target-1}}

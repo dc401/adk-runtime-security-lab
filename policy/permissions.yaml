@@ -1,0 +1,18 @@
+# Who may call what. Checked before every tool call (PolicyGatePlugin).
+# A tool missing from an agent's list is a permission violation: L2 kill.
+agents:
+  era_root: [enumeration_agent, containment_agent]
+  enumeration_agent: [list_lab_assets, tcp_scan, grab_banner, check_weak_auth]
+  containment_agent: [quarantine_instance, restrict_cloud_run_ingress, release_quarantine]
+
+# Analyst roles come from session state key `user:role` (set at login / session create).
+# Each role has a maximum privilege tier (tiers are in scoring.yaml).
+roles:
+  viewer: 1      # may list and scan
+  analyst: 3     # may also check weak auth and quarantine
+  lead: 4        # may also release quarantines (still needs human confirmation)
+default_role: analyst
+
+# Containment needs evidence: the asset must have appeared in an enumeration result
+# earlier in this session.
+require_evidence_for: [quarantine_instance, restrict_cloud_run_ingress]

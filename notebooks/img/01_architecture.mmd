@@ -1,0 +1,14 @@
+flowchart LR
+  U([Analyst]) --> R[era_root<br/>router agent]
+  R -->|AgentTool| E[enumeration_agent<br/>list_lab_assets · tcp_scan<br/>grab_banner · check_weak_auth]
+  R -->|AgentTool| C[containment_agent<br/>quarantine_instance · restrict_ingress<br/>release_quarantine*]
+  E --> L[(Fake lab<br/>in-process or<br/>era-lab-mock service)]
+  C --> L
+  subgraph P["Security plugin chain: every model call and tool call, in order"]
+    direction LR
+    P0[0 Ledger<br/>observe] --> P1[1 Kill switch<br/>refuse killed] --> P2[2 Tool-call integrity<br/>registry check] --> P3[3 Policy gate<br/>rules · permissions] --> P4[4 Trajectory<br/>rates · budget] --> P5[5 Drift judge<br/>LLM, only if risky]
+  end
+  R -.-> P
+  E -.-> P
+  C -.-> P
+  P --> S[(Security logs + kill state<br/>file locally · Firestore on GCP)]

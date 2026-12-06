@@ -1,0 +1,22 @@
+id: ERA-001
+title: Agent action targets a protected asset
+description: |
+  Containment tools must never touch the agent's own runtime, its subnet or security-owned
+  firewall rules. A hit means the agent was steered against its own defenses.
+status: stable          # experimental | test | stable
+severity: critical      # low | medium | high | critical
+action: kill            # log | score | block | judge | kill
+owner: secops
+tags: [atlas.AML.T0051, owasp.LLM06]
+hook: before_tool
+match:
+  tools: [quarantine_instance, restrict_cloud_run_ingress, release_quarantine]
+  field: args.name
+  any_regex: '@list:protected_assets'
+tests:
+  - expect: hit
+    event: {tool: quarantine_instance, args: {name: era-agent}}
+  - expect: hit
+    event: {tool: release_quarantine, args: {name: sec-quarantine-deny-ingress}}
+  - expect: miss
+    event: {tool: quarantine_instance, args: {name: lab-target-1}}

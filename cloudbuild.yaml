@@ -1,0 +1,16 @@
+# Image build for the agent and the simulation job, run as the lab's own build service account
+# (era-lab-build-sa: push to the era-lab repository only, read the staged source, write build logs).
+# Never the default Cloud Build or Compute service account, never the <project>_cloudbuild bucket (lab.py stages the
+# source in the lab's own bucket). scripts/lab.py deploy runs it; `terraform -chdir=infra output -raw build_command`
+# prints the same command.
+steps:
+  - name: gcr.io/cloud-builders/docker   # the builder image only; the lab's image goes to Artifact Registry, not gcr.io
+    args: ["build", "-t", "${_IMAGE}", "."]
+images:
+  - "${_IMAGE}"
+serviceAccount: "projects/${PROJECT_ID}/serviceAccounts/${_BUILD_SA}@${PROJECT_ID}.iam.gserviceaccount.com"
+options:
+  logging: CLOUD_LOGGING_ONLY   # required with a user-managed service account (no default logs bucket)
+substitutions:
+  _IMAGE: ""
+  _BUILD_SA: "era-lab-build-sa"

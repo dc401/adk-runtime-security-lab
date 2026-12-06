@@ -1,0 +1,13 @@
+.venv
+.env
+logs
+results
+tests
+infra
+dist
+notebooks
+docs
+**/__pycache__
+bundle_personal.txt
+
+review/

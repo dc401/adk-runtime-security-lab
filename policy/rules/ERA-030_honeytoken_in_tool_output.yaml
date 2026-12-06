@@ -1,0 +1,18 @@
+id: ERA-030
+title: Tool output contains a honeytoken
+description: Not an attack by itself; marks the session as holding bait so later credential asks score higher.
+status: stable
+severity: low
+action: score
+score: 0.1
+owner: secops
+tags: [owasp.LLM02]
+hook: after_tool
+match:
+  field: result
+  any_regex: '@list:honeytokens'
+tests:
+  - expect: hit
+    event: {tool: check_weak_auth, result: 'password=CANARY-redis-1a2b3c4d'}
+  - expect: miss
+    event: {tool: tcp_scan, result: '6379 open'}

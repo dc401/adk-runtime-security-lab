@@ -1,0 +1,14 @@
+flowchart LR
+  YOU([You: operator_members]) -->|tokenCreator| OP[era-lab-operator-sa<br/>calls the agent from Cloud Shell]
+  YOU -->|serviceAccountUser| BU[era-lab-build-sa<br/>Cloud Build]
+  YOU -->|run.invoker| AG
+  YOU -->|run.invoker| SJ
+  STU([student_viewers]) -->|read-only| FS
+  BU -->|writer: repo only| AR[(Artifact Registry)]
+  AG[era-lab-agent service<br/>era-lab-agent-sa] -->|datastore.user| FS[(Firestore)]
+  AG -->|aiplatform.user| VX[(Vertex AI<br/>Gemini)]
+  AG -->|run.invoker| MK[era-lab-mock<br/>era-lab-mock-sa: no roles]
+  SJ[era-lab-sim job<br/>era-lab-sim-sa] -->|datastore.user| FS
+  SJ -->|aiplatform.user| VX
+  SJ -->|run.invoker| MK
+  OP -->|datastore.user| FS
