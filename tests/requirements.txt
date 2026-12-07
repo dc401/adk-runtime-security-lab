@@ -1,7 +1,0 @@
-# One install for Cloud Shell (scripts/setup.sh): exact ADK, bounded ranges for the rest.
-# ADK pins its own google-genai / protobuf / grpc ranges.
-google-adk[eval]==2.14.1
-google-cloud-firestore>=2.20,<3   # Firestore log and kill-state backends
-python-dotenv>=1.0,<2
-pyyaml>=6,<7
-pytest>=8,<10

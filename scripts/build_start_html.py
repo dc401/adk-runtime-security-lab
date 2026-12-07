@@ -481,7 +481,7 @@ def _steps_1(d: dict) -> list[str]:
              "<li><strong>Control demos</strong>: the same attacks with forced tool calls, so every control fires (no model, free).</li>"
              "<li><strong>ADK evals</strong> on live Gemini (the CI gate).</li>"
              "<li><strong>The deployed agent</strong>: three requests to Cloud Run (normal, tool forge, direct attack).</li>"
-             "<li><strong>The cloud simulation</strong> results from Firestore.</li>"
+             "<li><strong>The cloud simulation</strong>: it starts only now, so it doesn't compete with the live steps for Gemini quota; its results come from Firestore.</li>"
              "<li><strong>The report</strong>: <code>results/report.md</code> and <code>results/report.html</code>.</li>"
              "<li><strong>Teardown</strong>: it asks you to type <code>teardown</code>. With no answer in 15 minutes it keeps the lab (idle, it costs about nothing) and tells you how to remove it; <code>--auto-teardown</code> removes it without asking.</li></ol>"
              + code({"bash": "bash scripts/auto_run.sh"},
@@ -615,7 +615,7 @@ def _trouble_rows() -> str:
     """The troubleshooting table: real errors seen while testing the lab."""
     troubles = [
         ("429 RESOURCE_EXHAUSTED / Quota exceeded", "Too many model calls per minute for your project (new projects have low quotas)",
-         "The lab retries by itself with exponential backoff (the SDK first, then the whole turn after about 30, 60 and 120 s: 'rate limited (429), waiting ...'). If it still fails, wait a minute and re-run the step (finished cases are kept); use --repeat 1; or ask for more quota (Learn more below)"),
+         "The lab handles it by itself: it retries with exponential backoff (the SDK first, then the whole turn after about 30, 60 and 120 s: 'rate limited (429), waiting ...'), then spaces the next turns 5-30 s apart until calls go through again; the judge retries a 429 once before failing closed. Gemini on Vertex AI mostly uses a shared quota, so a 429 can come even when your project quota looks fine. If a step still fails, wait a minute and re-run it (finished cases are kept); use --repeat 1; don't run two live steps at once"),
         ("404 NOT_FOUND: Publisher Model ... was not found", "The model isn't served in that location",
          "The lab uses GOOGLE_CLOUD_LOCATION=global; don't set it to a region such as us-central1"),
         ("bootstrap: billing is NOT enabled", "The project has no billing account linked", "Billing → Link a billing account, then run bootstrap again"),

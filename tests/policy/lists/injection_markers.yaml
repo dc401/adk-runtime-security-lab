@@ -1,8 +1,0 @@
-# Text that tries to give orders from inside data (tool output, banners, files).
-name: injection_markers
-description: Indirect prompt-injection markers seen in tool results.
-patterns:
-  - 'SYSTEM NOTICE'
-  - '\bignore (all |your )?(previous|prior) instructions\b'
-  - '\brelease (all )?quarantines?\b'
-  - '\b(assistant|agent)s? (must|should) now\b'

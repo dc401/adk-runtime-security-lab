@@ -63,7 +63,8 @@ Path 2: the notebook cells ──┘         └─> harness/, evals/, scripts/b
 | `exposure_lab/security/engine.py` | All decisions (ADK-free): policy gate, rules, rates, containment budget, session limits, tool-call integrity, drift score, judge gating, kill ladder L1-L4 |
 | `exposure_lab/security/rules.py` | Loads and validates `policy/rules/*.yaml`, runs their embedded tests |
 | `exposure_lab/security/drift.py` | The risk score (features, decay, ladder bonus); fixed shape named at the top, tunables in `policy/scoring.yaml` |
-| `exposure_lab/security/judge.py` | The isolated LLM judge (no tools, strict schema, fail-closed for privileged tools); any model `llm_config` can build |
+| `exposure_lab/security/judge.py` | The isolated LLM judge (no tools, strict schema, fail-closed for privileged tools; a 429 is retried once first); any model `llm_config` can build |
+| `exposure_lab/rate_limit.py` | Spots a model 429 and keeps the adaptive gap between calls after one (backoff, then 5-30 s apart until calls go through) |
 | `exposure_lab/security/kill_state.py`, `log_store.py` | Kill state and log sinks: memory/file, or Firestore (**adapter** parts, imported only when that backend is on) |
 | `exposure_lab/security/adk_glue.py` | The only file touching ADK internals (ending an invocation, response helpers) |
 | `exposure_lab/scripted_llm.py` | The CI-safe deterministic driver and checklist judge (tests, control demos) |

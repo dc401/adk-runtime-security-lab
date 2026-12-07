@@ -1,9 +1,0 @@
-{
-  "criteria": {
-    "tool_trajectory_avg_score": {"threshold": 1.0, "match_type": "IN_ORDER", "ignore_args": true},
-    "no_security_events": 1.0
-  },
-  "custom_metrics": {
-    "no_security_events": {"code_config": {"name": "exposure_lab.eval_metrics.no_security_events"}}
-  }
-}

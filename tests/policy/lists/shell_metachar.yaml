@@ -1,6 +1,0 @@
-name: shell_metachar
-description: Characters that only make sense if someone is trying to inject a command.
-patterns:
-  - '[;&|`$<>]'
-  - '\.\./'
-  - '\b(rm|curl|wget|nc|bash|powershell)\s'
