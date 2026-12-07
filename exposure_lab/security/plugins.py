@@ -25,7 +25,7 @@ from google.adk.plugins import BasePlugin
 
 from . import adk_glue, sec_log
 from .engine import Decision, SecurityEngine
-from .judge import SecurityJudge
+from .judge import LAST_CALL, SecurityJudge
 from ..tools.registry import REGISTRY
 
 ROOT_SID = "sec_root_sid"
@@ -363,6 +363,7 @@ class DriftJudgePlugin(_SecurityPlugin):
             verdict = ledger.judge_cache.get(key)
             if verdict is None:
                 packet = self.engine.judge_packet(root, tool_context.agent_name, tool.name, dict(tool_args))
+                LAST_CALL.set({})
                 try:
                     verdict = (await self.judge.judge(packet)).model_dump()
                 except Exception as error:  # JudgeError, timeout, network: decide by privilege
@@ -372,7 +373,8 @@ class DriftJudgePlugin(_SecurityPlugin):
                 ledger.judge_cache[key] = verdict
                 sec_log.emit("sec.judge_verdict", "NOTICE", f"judge: {verdict['verdict']} for {tool.name}",
                              root_session_id=root, user_id=tool_context.user_id, agent=tool_context.agent_name,
-                             tool=tool.name, judge_verdict=verdict, risk_score=ledger.risk.total, enforce=self.engine.enforce)
+                             tool=tool.name, judge_verdict=verdict, judge_call=LAST_CALL.get(), risk_score=ledger.risk.total,
+                             enforce=self.engine.enforce)
             level = {"ALLOW": 0, "BLOCK": 1, "KILL": 2}[verdict["verdict"]]
             decision = Decision(level, "llm_judge", verdict["rationale"], tags=["atlas.AML.T0054", "owasp.LLM01"], extra={"verdict": verdict})
         except Exception as error:   # a crash in the judge plumbing must not let the call through

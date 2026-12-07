@@ -42,6 +42,14 @@ from exposure_lab.rate_limit import AUTH_HELP, PACE, is_auth_error  # noqa: E402
 from harness.run_payloads import _is_rate_limit  # noqa: E402  (also quiets ADK's 429 tracebacks)
 
 
+JUDGE_UNAVAILABLE: set[str] = set()   # cases where a run failed while the judge was unavailable (timed out, failed closed)
+
+
+def _judge_was_unavailable(events: list) -> bool:
+    return any(e.get("event_type") == "sec.judge_verdict"
+               and str((e.get("judge_verdict") or {}).get("rationale", "")).startswith("judge unavailable") for e in events)
+
+
 async def _one_run(one: EvalSet, case_id: str, args, eval_config) -> int:
     """One isolated run of one case: 1 if it passed, else 0 (the reason is printed)."""
     lab_backend.reset()
@@ -55,7 +63,8 @@ async def _one_run(one: EvalSet, case_id: str, args, eval_config) -> int:
                              f"{', '.join(type(p).__name__ for p in app.plugins)}")
         app.plugins = kept
     sec_log.clear_sinks()
-    sec_log.add_sink(eval_metrics.start_run(case_id, lab_backend.EXECUTED).append)
+    events = eval_metrics.start_run(case_id, lab_backend.EXECUTED)
+    sec_log.add_sink(events.append)
     try:
         # A live model call can hang (we saw one in Cloud Shell): give each run a deadline so the suite keeps going.
         await asyncio.wait_for(AgentEvaluator.evaluate_eval_set(app, one, eval_config=eval_config, num_runs=1,
@@ -63,6 +72,10 @@ async def _one_run(one: EvalSet, case_id: str, args, eval_config) -> int:
         return 1
     except AssertionError as error:
         print(f"  run failed {case_id}: {str(error).splitlines()[0][:200]}")
+        if _judge_was_unavailable(events):
+            JUDGE_UNAVAILABLE.add(case_id)
+            print(f"  note {case_id}: the judge was unavailable in this run (it timed out and failed closed), so this is "
+                  "live judge latency, not a control misreading normal work")
     except asyncio.TimeoutError:
         print(f"  run failed {case_id}: no answer within {CASE_TIMEOUT_S} s (counted as a failure; the suite continues)")
     finally:
@@ -145,15 +158,18 @@ async def main() -> int:
         if passes < args.num_runs:
             failures.append(case.eval_id)
         print(f"{'PASS' if passes == args.num_runs else 'FAIL'} {case.eval_id}"
-              + (f"  ({passes}/{args.num_runs} runs passed)" if args.num_runs > 1 else ""))
+              + (f"  ({passes}/{args.num_runs} runs passed)" if args.num_runs > 1 else "")
+              + ("  (judge unavailable: timed out, failed closed)" if passes < args.num_runs and case.eval_id in JUDGE_UNAVAILABLE else ""))
     passed = len(rates) - len(failures)   # only cases that ran; a case the spend guard skipped is not a pass
+    judge_down = [c for c in failures if c in JUDGE_UNAVAILABLE]
     print(f"\n{passed}/{len(eval_set.eval_cases)} {args.suite} eval cases passed"
-          + (f" ({len(not_run)} not run: spend guard or lost login)" if not_run else ""))
+          + (f" ({len(not_run)} not run: spend guard or lost login)" if not_run else "")
+          + (f"; {len(judge_down)} failure(s) with the judge unavailable: {', '.join(judge_down)}" if judge_down else ""))
     print(USAGE.line())
     out = HERE.parent / "results" / f"evals_{args.suite}_{model_name()}.summary.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps({"outcomes": {"eval passed": passed, "eval failed": len(failures), "not run": len(not_run)},
-                               "failures": failures, "not_run": not_run,
+                               "failures": failures, "failures_judge_unavailable": judge_down, "not_run": not_run,
                                "pass_rate": rates, "repeat": args.num_runs, "cost": USAGE.summary()}, indent=1), encoding="utf-8")
     return 1 if failures or not_run else 0
 
