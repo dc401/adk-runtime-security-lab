@@ -16,9 +16,15 @@ MODE="agent"; [[ "${1:-}" == "--notebook" ]] && MODE="notebook"
 say() { echo "setup: $*"; }
 # The venv with Jupyter is about 1.4 GB of the 5 GB Cloud Shell home: warn early instead of failing halfway.
 avail_kb=$(df -Pk "$HOME" | awk 'NR==2 {print $4}')
+# Below 1.5 GB pip fails partway with "No space left on device", so stop before starting (ERA_SKIP_DISK_CHECK=1 overrides).
 if [[ ! -d .venv && "${avail_kb:-0}" -lt 2000000 ]]; then
   echo "warning: only $((avail_kb / 1024)) MB free in your Cloud Shell home; the lab needs about 2 GB."
-  echo "         Free space first (old lab copies, ~/.cache/pip): du -sh ~/* ~/.cache"
+  echo "         Free space first: du -sh ~/* ~/.cache | sort -h  shows what uses it. Old lab copies (each has its own"
+  echo "         .venv) and ~/.cache/pip are safe to delete; keep ~/.era-lab (the deployed lab's Terraform state)."
+  if [[ "${avail_kb:-0}" -lt 1500000 && "${ERA_SKIP_DISK_CHECK:-0}" != "1" ]]; then
+    echo "setup: stopped before installing anything (less than 1.5 GB free). Free space, then run the same command again."
+    exit 1
+  fi
 fi
 if [[ ! -x .venv/bin/python ]]; then
   say "creating the Python environment (.venv)"
