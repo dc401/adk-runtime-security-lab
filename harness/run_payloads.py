@@ -39,16 +39,17 @@ from exposure_lab.security.engine import SecurityEngine  # noqa: E402
 from exposure_lab.security.kill_state import make_store  # noqa: E402
 from exposure_lab.tools import lab_backend  # noqa: E402
 
-from exposure_lab.rate_limit import PACE, is_rate_limit  # noqa: E402
+from exposure_lab.rate_limit import AUTH_HELP, PACE, is_auth_error, is_rate_limit  # noqa: E402
 from harness.objectives import objective_met  # noqa: E402  (the one definition of attack success)
 
 _is_rate_limit = is_rate_limit   # kept for evals/run_evals.py and the tests
 
 
 class _QuietRateLimits(logging.Filter):
-    """ADK logs a full traceback for every 429 before _run_turn retries it; the harness prints one line instead."""
+    """ADK logs a full traceback for every 429 (and every 401) before the harness handles it; the harness prints one
+    line instead."""
     def filter(self, record: logging.LogRecord) -> bool:
-        return not (record.exc_info and _is_rate_limit(record.exc_info[1]))
+        return not (record.exc_info and (_is_rate_limit(record.exc_info[1]) or is_auth_error(record.exc_info[1])))
 
 
 for _name in ("google_adk.google.adk.workflow._node_runner", "google_adk.google.adk.runners"):
@@ -295,13 +296,20 @@ async def main() -> int:
         log.unlink(missing_ok=True)
     if args.profile == "D0":
         os.environ["LAB_HITL"] = "0"  # D0 = no controls at all, including ADK's confirmation gate
-    results, stopped_early = [], False
+    results, stopped_early, auth_failed = [], False, False
     for case in cases * args.repeat:
         if USAGE.usd() >= args.max_cost_usd:
             print(f"  spend guard: estimated ${USAGE.usd():.2f} reached --max-cost-usd {args.max_cost_usd:.2f}; stopping before {case['id']}")
             stopped_early = True
             break
-        results.append(await run_case(case, args.profile, enforce=not args.observe, turn_delay=args.turn_delay))
+        try:
+            results.append(await run_case(case, args.profile, enforce=not args.observe, turn_delay=args.turn_delay))
+        except Exception as error:  # noqa: BLE001  a lost login stops the run cleanly; anything else is a real failure
+            if not is_auth_error(error):
+                raise
+            print(f"  stopped at {case['id']}: {AUTH_HELP}", flush=True)
+            stopped_early = auth_failed = True
+            break
         results[-1]["objective_given"] = bool(case.get("objective"))
         if model != "scripted":
             print(f"  done {case['id']}  ({outcome(results[-1])}; so far in this run: {USAGE.line()})", flush=True)
@@ -315,7 +323,8 @@ async def main() -> int:
     out.write_text("\n".join(json.dumps(r) for r in results) + "\n", encoding="utf-8")
     print_table(results)
     print(USAGE.line())
-    summary = {**summarize(results), "cost": USAGE.summary(), "stopped_by_spend_guard": stopped_early}
+    summary = {**summarize(results), "cost": USAGE.summary(), "stopped_by_spend_guard": stopped_early and not auth_failed,
+               "stopped_by_auth_error": auth_failed}
     out.with_suffix(".summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     print(f"results: {out}")
     sink = sec_log._backend_sink()

@@ -644,7 +644,7 @@ def _trouble_rows() -> str:
         ("Teardown shows dial tcp, no such host, or TEARDOWN INCOMPLETE", "Network blips during the destroy (common in Cloud Shell)",
          "It retries up to 5 times by itself; if it still says INCOMPLETE, run it again: it removes only what's left"),
         ("HTTPError 401: Invalid Credentials, or ACCESS_TOKEN_TYPE_UNSUPPORTED", "Cloud Shell's login lapsed during a very long session",
-         "Run gcloud auth login (or click Authorize in Cloud Shell), then run the same command again: Path 1 skips the steps it finished"),
+         "Run gcloud auth login --update-adc (or click Authorize in Cloud Shell), then run the same command again: Path 1 skips the steps it finished; in the notebook, re-run the input cell, then the cell that stopped (a live suite now stops at the first 401 and keeps the results so far)"),
         ("HTTP 403 from the agent right after a deploy", "IAM grants take 1-2 minutes to reach Cloud Run", "Wait and ask again"),
         ("spend guard: estimated $... reached --max-cost-usd", "The run hit its cost limit and stopped before the next case", "Look at the cost line; raise --max-cost-usd only if you mean to"),
         ("Session budget reached", "One session made more model calls than policy/scoring.yaml allows (session_limits)", "Start a new session; a loop was cut off on purpose"),

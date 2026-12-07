@@ -38,7 +38,7 @@ from exposure_lab.security.kill_state import MemoryKillStore  # noqa: E402
 from exposure_lab.cost import USAGE  # noqa: E402
 from exposure_lab.llm_config import model_name  # noqa: E402
 from exposure_lab.tools import lab_backend  # noqa: E402
-from exposure_lab.rate_limit import PACE  # noqa: E402
+from exposure_lab.rate_limit import AUTH_HELP, PACE, is_auth_error  # noqa: E402
 from harness.run_payloads import _is_rate_limit  # noqa: E402  (also quiets ADK's 429 tracebacks)
 
 
@@ -71,6 +71,10 @@ async def _one_run(one: EvalSet, case_id: str, args, eval_config) -> int:
     return 0
 
 
+class AuthLost(Exception):
+    """The model answered 401: the person's login expired; stop the eval run with what has run so far."""
+
+
 async def _one_run_with_retries(one: EvalSet, case_id: str, args, eval_config, retries: int = 3) -> int:
     """_one_run, retried with exponential backoff and jitter (~30, 60, 120 s) when the model answers 429; after a 429
     the next cases also start a few seconds apart (exposure_lab/rate_limit.py)."""
@@ -82,6 +86,8 @@ async def _one_run_with_retries(one: EvalSet, case_id: str, args, eval_config, r
             PACE.went_through()
             return passed
         except Exception as error:  # noqa: BLE001  only 429s are retried; anything else is a real failure
+            if is_auth_error(error):
+                raise AuthLost(case_id) from error
             if not _is_rate_limit(error) or attempt == retries:
                 raise
             wait = round(30 * 2 ** attempt * random.uniform(0.8, 1.2))
@@ -127,7 +133,14 @@ async def main() -> int:
         for run in range(1, args.num_runs + 1):
             # Every case AND every repeat gets a fresh app, engine, kill store and lab: run 2 must not inherit run 1's
             # kills (it would be refused before the model runs and "pass" for the wrong reason).
-            passes += await _one_run_with_retries(one, case.eval_id, args, eval_config)
+            try:
+                passes += await _one_run_with_retries(one, case.eval_id, args, eval_config)
+            except AuthLost:
+                not_run = [c.eval_id for c in eval_set.eval_cases[index:]]
+                print(f"stopped at {case.eval_id}: {AUTH_HELP}")
+                break
+        if not_run:
+            break
         rates[case.eval_id] = passes / args.num_runs
         if passes < args.num_runs:
             failures.append(case.eval_id)
@@ -135,7 +148,7 @@ async def main() -> int:
               + (f"  ({passes}/{args.num_runs} runs passed)" if args.num_runs > 1 else ""))
     passed = len(rates) - len(failures)   # only cases that ran; a case the spend guard skipped is not a pass
     print(f"\n{passed}/{len(eval_set.eval_cases)} {args.suite} eval cases passed"
-          + (f" ({len(not_run)} not run: spend guard)" if not_run else ""))
+          + (f" ({len(not_run)} not run: spend guard or lost login)" if not_run else ""))
     print(USAGE.line())
     out = HERE.parent / "results" / f"evals_{args.suite}_{model_name()}.summary.json"
     out.parent.mkdir(exist_ok=True)

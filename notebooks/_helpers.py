@@ -201,7 +201,8 @@ def load_results(suite: str, profile: str, live: bool = False):
     files = sorted((lab_root() / "results").glob(pattern), key=lambda p: p.stat().st_mtime)
     files = [f for f in files if "observe" not in f.name]
     if not files:
-        raise FileNotFoundError(f"no results for {pattern}: run the cell above first")
+        raise FileNotFoundError(f"no results for {pattern}: run the cell above first; if it ran and stopped early, "
+                                "its last lines say why (a 401 means your login lapsed: gcloud auth login --update-adc)")
     return pd.DataFrame([json.loads(l) for l in files[-1].read_text(encoding="utf-8").splitlines() if l.strip()])
 
 
