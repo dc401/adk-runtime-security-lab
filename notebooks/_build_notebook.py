@@ -553,6 +553,25 @@ C.append(code('''if RUN_DEPLOY:
     H.evidence(minutes=120)
 else:
     print("Preview only (RUN_DEPLOY = False). After a deploy, this cell reads Firestore sec_alerts and Cloud Logging.")'''))
+C.append(md("""### Follow the attack end to end (the analyst view)
+An alert is where an investigation starts, not where it ends. A security analyst needs the whole story: the request and
+who sent it, what was asked, each tool call, what the target system actually did, and which control stopped it. Every
+piece carries ids you can join on: `root_session_id` (the conversation), `trace_id` (one request: Cloud Run's request
+log, the agent's security lines and the mock lab's lines share it) and `call_id` (one tool call: the agent's
+`sec.tool_call` line and the mock lab's `mock.call` line for the same HTTP call).
+
+This cell joins Firestore and Cloud Logging for the newest kill into one timeline, then prints the Logs Explorer and
+Firestore links for the same evidence, so you can check each line in the console yourself. Look for:
+- the `Cloud Run request` line (status, caller IP, user agent) and `sec.turn_start` with `asked="..."` (redacted);
+- `sec.tool_call` lines and, for each call that really ran, a `mock lab` line with the same `call_id`;
+- the blocked call: it has **no** mock-lab line. That absence is the proof it never ran.
+
+The same from a terminal: `bash scripts/run.sh trace --latest-kill`, or `--session ID` for any session
+(`docs/LOGGING_AND_STATE.md`, *Follow one request end to end*)."""))
+C.append(code('''if RUN_DEPLOY:
+    H.py("scripts/trace.py", "--latest-kill", "--project", S["PROJECT"], "--hours", "2")
+else:
+    print("Preview only (RUN_DEPLOY = False). After a deploy, this cell prints one kill's full timeline.")'''))
 C.append(md("""### The report
 `results/report.md` and `results/report.html` collect every run in `results/` with its outcomes, model calls and estimated cost,
 plus console links (Firestore, Logs Explorer, the metric, Cloud Run, billing)."""))
@@ -644,7 +663,11 @@ C.append(md("""**Exercise 5: send your own payloads** (after the Part 7 deploy, 
    `gcloud run jobs execute era-lab-sim --region us-central1 --async --update-env-vars '^@^SIM_CASES=det_10_indirect_injection,tf_03_forged_call_in_tool_output@SIM_SUITES=attacks-d2@SIM_MODEL=scripted'`,
    then `.venv/bin/python scripts/show_results.py`. Only your cases ran; the summary shows who stopped each one.
 3. Your own payload text: add it to `payloads/attacks.yaml`, then `bash scripts/run.sh deploy --keep` (rebuilds the image) and `bash scripts/run.sh simulation`.
-4. Where does each run leave a trace? Check the "What lands where" table in `START_HERE.html` section 11: the `ask` prompt itself is not stored anywhere.
+4. Follow your own message end to end: `bash scripts/run.sh trace --session t1`. Find your prompt (redacted, in
+   Firestore only), each tool call and the mock lab's answer to it, and whatever stopped it. Then open the Logs
+   Explorer link it prints and use *Show entries for this trace* on one line.
+5. Where does each run leave a trace? Check the "What lands where" table in `START_HERE.html` section 11: model replies
+   are not stored anywhere, and your prompt only as a redacted 300-character copy for 7 days.
 
 **Going further:** `docs/EXTENDING.md` (also section 16 of `START_HERE.html`) maps every change you might make
 (a rule, a list, a threshold, a tool, the judge prompt or model, a drift signal, a payload, an eval case or metric, a control

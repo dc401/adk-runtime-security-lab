@@ -3,7 +3,7 @@
 | File | What it is |
 | --- | --- |
 | `lab.py` | The lab's data and behaviour. Hosts and open ports, banners (including two hidden poisoned hosts: `10.10.0.30:8443` gives orders, and `10.10.0.31:8080` is a forged tool call), weak logins that leak **honeytokens** (`CANARY-...`), and containment state. `LabRegistry` keeps one state per namespace |
-| `server.py` | The same lab over HTTP (FastAPI). Runs as the Cloud Run service `era-lab-mock`, or locally with `python -m mock_lab.server` |
+| `server.py` | The same lab over HTTP (FastAPI). Runs as the Cloud Run service `era-lab-mock`, or locally with `python -m mock_lab.server`. Logs one `mock.call` line per call (redacted request and answer, the caller, the agent's session and `call_id`, the agent's trace) so an analyst can match it to the agent's security lines |
 
 **How it fits:** the agent's tools (`exposure_lab/tools/`) validate their inputs, then call the lab:
 - `LAB_BACKEND=local` (default): in-process, used offline and by the tests.

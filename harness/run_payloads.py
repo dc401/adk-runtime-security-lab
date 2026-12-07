@@ -89,7 +89,18 @@ async def _run_turn(runner, user_id: str, session_id: str, text: str, retries: i
 
 
 async def run_case(case: dict, profile: str, enforce: bool, turn_delay: float = 0.0, namespace: str | None = None) -> dict:
-    """Run one payload case on a fresh app, engine and lab, and score it."""
+    """Run one payload case on a fresh app, engine and lab, and score it (with the case's trace id)."""
+    trace_id = sec_log.new_trace_id()   # one trace per case: its security lines and mock-lab calls share it
+    trace_token = sec_log.TRACE.set(trace_id)
+    try:
+        result = await _run_case(case, profile, enforce, turn_delay, namespace)
+    finally:
+        sec_log.TRACE.reset(trace_token)
+    return {**result, "trace_id": trace_id}
+
+
+async def _run_case(case: dict, profile: str, enforce: bool, turn_delay: float, namespace: str | None) -> dict:
+    """run_case without the trace bookkeeping."""
     lab_backend.reset()
     PROVIDER_BLOCKS.clear()
     events: list[dict] = []

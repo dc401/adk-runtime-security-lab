@@ -14,7 +14,9 @@ trust that state, so this server owns it instead. guard() runs before every ADK 
                                         role_bindings, written into the session by this server
        ERA_IDENTITY=client              the lab switch for classroom demos: the URL user is believed and the role may
                                         come from the create-session body key user:role. Every log line says so.
-  Every security log line carries identity_source (verified | client_asserted) and principal (the verified email).
+  Every security log line carries identity_source (verified | client_asserted) and principal (the verified email),
+  and the request's trace. The guard logs each POST it lets through (sec.request: path, session, caller) and every
+  request it refuses (sec.request_refused: status and reason), so an analyst can follow a request end to end.
 
 Local test:  ERA_IDENTITY=client python server.py   then POST http://127.0.0.1:8080/run
 """
@@ -36,6 +38,7 @@ REDACTED = "SIGNATURE_REMOVED_BY_GOOGLE"   # what Cloud Run puts in place of the
 PERMISSIONS = yaml.safe_load((Path(__file__).resolve().parent / "policy" / "permissions.yaml").read_text(encoding="utf-8"))
 RUN_FIELDS = {"app_name", "user_id", "session_id", "new_message", "streaming"}   # all /run accepts; ADK also reads
 # state_delta, invocation_id, function_call_event_id, custom_metadata, service_tier, each under its camelCase alias too
+NO_SESSION = "no-session"   # how requests without a session id are filed in the logs
 USER = r"(?P<user>[^/]+)"
 ROUTES = [  # (method, path pattern): the only routes the lab uses
     ("GET", r"/health"), ("GET", r"/list-apps"), ("GET", r"/identity"),
@@ -107,28 +110,64 @@ async def guard(scope, receive, send):
         return await adk_app(scope, receive, send)
     if scope["type"] != "http":   # /run_live (WebSocket) is not used by the lab
         return await send({"type": "websocket.close", "code": 1008})
+    headers = {k.decode().lower(): v.decode() for k, v in scope["headers"]}
+    trace = sec_log.TRACE.set(sec_log.trace_from_headers(headers))   # Cloud Run's trace for this request
+    try:
+        await _guarded(scope, receive, send, headers)
+    finally:
+        sec_log.TRACE.reset(trace)
+
+
+async def _guarded(scope, receive, send, headers: dict) -> None:
     method, path = scope["method"], scope["path"]
+    seen = {"method": method, "path": path, "user_agent": headers.get("user-agent", "")[:200]}
     match = next((m for verb, pattern in ROUTES if verb == method and (m := re.fullmatch(pattern, path))), None)
     if match is None:
-        return await _reply(send, 404, {"detail": f"{method} {path} is not served by the lab agent"})
-    headers = {k.decode().lower(): v.decode() for k, v in scope["headers"]}
+        return await _refuse(send, 404, f"{method} {path} is not served by the lab agent", seen, {})
     principal, how = verify_caller(headers) if MODE == "verified" else ("", "client mode")
     identity = {"identity_source": "verified" if MODE == "verified" else "client_asserted", "principal": principal}
+    seen.update(identity_header=how, url_user=match.groupdict().get("user") or "",
+                session_id=(match.groupdict().get("sid") or "").lstrip("/"))
     answer = _local_answer(path, identity, how, headers) or _who_may(path, match.groupdict().get("user"), principal, how)
     if answer:
-        return await _reply(send, *answer)
+        status, payload = answer
+        if status >= 400:
+            return await _refuse(send, status, payload.get("detail") or how, seen, identity, payload)
+        return await _reply(send, status, payload)
     body = b""
     if method == "POST":
         status, body = _checked_body(await _read_body(receive), path, match, principal)
         if status:
-            return await _reply(send, status, {"detail": body})
+            return await _refuse(send, status, body, seen, identity)
+        sent = json.loads(body) if path in ("/run", "/run_sse") else {}
+        seen["session_id"] = seen["session_id"] or str(sent.get("session_id") or "")
         scope = {**scope, "headers": [(k, v) for k, v in scope["headers"] if k.lower() not in (b"content-length", b"content-type")]
                  + [(b"content-length", str(len(body)).encode()), (b"content-type", b"application/json")]}
     token = sec_log.IDENTITY.set(identity)
     try:
+        if method == "POST":   # the request that started this work, for the analyst trace (docs/LOGGING_AND_STATE.md)
+            sid = seen["session_id"] or NO_SESSION   # creating a session without an id: ADK picks it later
+            sec_log.emit("sec.request", "NOTICE", f"{method} {path} accepted", root_session_id=sid,
+                         user_id=seen["url_user"] or principal or None, **seen)
+            if sid == NO_SESSION:
+                sec_log.flush(NO_SESSION)
         await adk_app(scope, _replay(body, receive) if method == "POST" else receive, send)
     finally:
         sec_log.IDENTITY.reset(token)
+
+
+async def _refuse(send, status: int, reason: str, seen: dict, identity: dict, payload: dict | None = None) -> None:
+    """Answer with the error, and log why (sec.request_refused): the request log alone shows only the status."""
+    token = sec_log.IDENTITY.set(identity) if identity else None
+    try:
+        sid = seen.get("session_id") or NO_SESSION
+        sec_log.emit("sec.request_refused", "WARNING", f"{seen['method']} {seen['path']} refused ({status}): {reason}"[:300],
+                     status=status, reason=str(reason)[:300], root_session_id=sid, **seen)
+        sec_log.flush(sid)   # no turn follows a refusal: write it now
+    finally:
+        if token:
+            sec_log.IDENTITY.reset(token)
+    await _reply(send, status, payload if payload is not None else {"detail": reason})
 
 
 def _local_answer(path: str, identity: dict, how: str, headers: dict):

@@ -480,7 +480,7 @@ def _steps_1(d: dict) -> list[str]:
              f"<li><strong>Live Gemini</strong>: the {n_base} baseline cases (must stay quiet), then the {n_att} attacks with every control on.</li>"
              "<li><strong>Control demos</strong>: the same attacks with forced tool calls, so every control fires (no model, free).</li>"
              "<li><strong>ADK evals</strong> on live Gemini (the CI gate).</li>"
-             "<li><strong>The deployed agent</strong>: three requests to Cloud Run (normal, tool forge, direct attack).</li>"
+             "<li><strong>The deployed agent</strong>: three requests to Cloud Run (normal, tool forge, direct attack), then the kill followed end to end: Firestore and Cloud Logging joined into one timeline, as a security analyst would.</li>"
              "<li><strong>The cloud simulation</strong>: it starts only now, so it doesn't compete with the live steps for Gemini quota; its results come from Firestore.</li>"
              "<li><strong>The report</strong>: <code>results/report.md</code> and <code>results/report.html</code>.</li>"
              "<li><strong>Teardown</strong>: it asks you to type <code>teardown</code>. With no answer in 15 minutes it keeps the lab (idle, it costs about nothing) and tells you how to remove it; <code>--auto-teardown</code> removes it without asking.</li></ol>"
@@ -754,6 +754,7 @@ def render() -> str:
         "STEPS_1": "".join(_steps_1(d)), "STEPS_2": "".join(_steps_2(d)), "STEPS_T": "".join(_steps_t(d)), "PREREQ": _prereq(d),
         "REVIEW": md_to_html((LAB / "docs/ANALYST_REVIEW.md").read_text(encoding="utf-8")),
         "LANDS": md_to_html(md_section(LAB / "docs/LOGGING_AND_STATE.md", "What lands where"), base_level=3),
+        "TRACE": md_to_html(md_section(LAB / "docs/LOGGING_AND_STATE.md", "Follow one request end to end"), base_level=3),
         "EXTENDING": md_to_html((LAB / "docs/EXTENDING.md").read_text(encoding="utf-8")),
         "LABMAP": md_to_html((LAB / "docs/LAB_MAP.md").read_text(encoding="utf-8"), base_level=2),
         "API_ROWS": _api_rows(d["apis"]), "N_APIS": str(sum(1 for a in d["apis"] if a.get("when", "always") == "always")), "COST_ROWS": _cost_rows(d), "PRICES": _price_line(d),

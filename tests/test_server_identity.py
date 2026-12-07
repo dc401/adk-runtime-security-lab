@@ -3,6 +3,8 @@
 The review findings H1-H6: the ADK API server let callers choose the user, write security state when creating a
 session, and change it later. These tests prove the guard closes each path, in both identity modes.
 """
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -203,3 +205,23 @@ def test_camel_case_run_fields_cannot_bypass_the_guard(client):
 def test_identity_route_says_401_without_a_verified_caller(client):
     r = client.get("/identity")
     assert r.status_code == 401 and r.json()["principal"] == ""
+
+
+# ---------------------------------------------------------------- evidence for the analyst trace
+def test_refusals_and_accepted_requests_are_logged_with_the_request_trace(client):
+    """The request log only shows a status code; the guard says why, who, and on which trace (sec.request*)."""
+    trace = "4bf92f3577b34da6a3ce929d0e0e4736"
+    hdr = {"X-Cloud-Trace-Context": f"{trace}/1;o=1"}
+    client.post("/apps/exposure_lab/users/b@lab.test/sessions/s1", json={}, headers={**_as("a@lab.test"), **hdr})
+    refused = [e for e in client.events if e["event_type"] == "sec.request_refused"]
+    assert refused and refused[-1]["status"] == 403 and "is not you" in refused[-1]["reason"]
+    assert refused[-1]["principal"] == "a@lab.test" and refused[-1]["trace_id"] == trace
+    assert _session(client, "a@lab.test", "s1").status_code == 200
+    body = {"app_name": "exposure_lab", "user_id": "a@lab.test", "session_id": "s1",
+            "new_message": {"role": "user", "parts": [{"text": "list the assets"}]}}
+    assert client.post("/run", json=body, headers={**_as("a@lab.test"), **hdr}).status_code == 200
+    accepted = [e for e in client.events if e["event_type"] == "sec.request" and e["path"] == "/run"]
+    assert accepted and accepted[-1]["root_session_id"] == "s1" and accepted[-1]["trace_id"] == trace
+    turn = [e for e in client.events if e["event_type"] == "sec.turn_start"]
+    assert turn[-1]["trace_id"] == trace and turn[-1]["user_text_redacted"] == "list the assets"
+    assert not any("authorization" in json.dumps(e).lower() and "bearer" in json.dumps(e).lower() for e in client.events)

@@ -10,7 +10,8 @@ Cloud Run from the attached service account, locally from your ADC (or SEC_IMPER
 
 Namespaces: lab state is kept per namespace. Live use is "default". A simulation run uses its
 own run id (SEC_SIM_RUN_ID), so its quarantines never leak into live checks. LAB_NAMESPACE
-overrides both. Over HTTP the namespace travels in the X-Lab-Namespace header.
+overrides both. Over HTTP the namespace travels in the X-Lab-Namespace header, next to the trace and the
+X-Era-Session / X-Era-Turn / X-Era-Call ids that the mock lab logs with each call (trace_headers()).
 """
 from __future__ import annotations
 
@@ -30,6 +31,23 @@ QUARANTINED = _LOCAL.get(DEFAULT_NAMESPACE).quarantined   # the live namespace's
 def namespace() -> str:
     """Which lab state this process uses: LAB_NAMESPACE, else the simulation run id, else default."""
     return (os.environ.get("LAB_NAMESPACE") or os.environ.get("SEC_SIM_RUN_ID") or DEFAULT_NAMESPACE).strip()
+def trace_headers() -> dict:
+    """What lets an analyst match the mock lab's log line for this call to the agent's security lines: the trace
+    (W3C traceparent and Cloud Run's X-Cloud-Trace-Context) and the session, turn and ADK call id. No secrets."""
+    from ..security import sec_log
+
+    headers = {}
+    trace_id, span_id = sec_log.current_trace()
+    if trace_id:
+        headers["traceparent"] = f"00-{trace_id}-{span_id}-01"
+        headers["X-Cloud-Trace-Context"] = f"{trace_id}/{int(span_id, 16)};o=1"
+    call = sec_log.CALL.get()
+    for header, key in (("X-Era-Session", "root_session_id"), ("X-Era-Turn", "turn_index"), ("X-Era-Call", "call_id")):
+        if call.get(key) not in (None, ""):
+            headers[header] = str(call[key])
+    return headers
+
+
 _HTTP: dict[str, "HttpLab"] = {}
 TOKEN_REFRESH_SECONDS = 45 * 60   # Google ID tokens live 60 minutes
 RETRY_STATUS = {401, 403, 429, 500, 502, 503, 504}
@@ -44,7 +62,7 @@ class HttpLab:
         self._token: tuple[str | None, float] = (None, 0.0)
 
     def _headers(self) -> dict:
-        headers = {"X-Lab-Namespace": namespace()}
+        headers = {"X-Lab-Namespace": namespace(), **trace_headers()}
         if not self.base.startswith("https://"):
             return headers   # local test server: no auth
         token, fetched = self._token

@@ -4,7 +4,8 @@ Registered once on the App, they cover the root agent AND every AgentTool sub-ag
 ADK runs plugin callbacks in registration order and stops at the first non-None
 return, so the order matters:
 
-  0 SecurityLedgerPlugin     turn bookkeeping, user-message rules (kills via KillSwitch), sets sec_root_sid
+  0 SecurityLedgerPlugin     turn bookkeeping, user-message rules (kills via KillSwitch), sets sec_root_sid,
+                             remembers the running tool call for the logs (call_id)
   1 KillSwitchPlugin         enforces kills already decided (session, user) and L4 global safe mode
   2 ToolCallIntegrityPlugin  deterministic: emitted calls must match the tool registry
   3 PolicyGatePlugin         deterministic: allowlists, permissions, YAML rules
@@ -124,6 +125,7 @@ class SecurityLedgerPlugin(_SecurityPlugin):
     async def on_user_message_callback(self, *, invocation_context, user_message):
         """Claim the root session id (ROOT_SID) for era_root, open a turn and run the user-message rules;
         a kill is enforced by KillSwitch.before_model."""
+        sec_log.CALL.set({})
         try:
             session = invocation_context.session
             claim_root(invocation_context)
@@ -136,6 +138,23 @@ class SecurityLedgerPlugin(_SecurityPlugin):
             self._fail_closed("on_user_message", error)
             invocation_context.session.state[KILLED] = {"level": "L2", "detector": "internal_error",
                                                         "reason": f"{self.name}.on_user_message crashed"}
+        return None
+
+    async def before_model_callback(self, *, callback_context, llm_request):
+        """No tool is running while a model is called: lines written now carry no call_id."""
+        sec_log.CALL.set({})
+        return None
+
+    async def before_tool_callback(self, *, tool, tool_args, tool_context):
+        """Remember which tool call is running (ADK's function-call id), so every security line written for it, and the
+        mock lab's own log line for its HTTP call, carry the same call_id (docs/LOGGING_AND_STATE.md)."""
+        try:
+            root = root_session_id(tool_context.state, tool_context.session.id)
+            ledger = self.engine.ledgers.get(root)
+            sec_log.CALL.set({"root_session_id": root, "turn_index": ledger.risk.turn_index if ledger else 0,
+                              "call_id": getattr(tool_context, "function_call_id", None) or "", "tool": tool.name})
+        except Exception:   # bookkeeping for the logs only; never decides anything
+            sec_log.CALL.set({})
         return None
 
     async def after_run_callback(self, *, invocation_context):

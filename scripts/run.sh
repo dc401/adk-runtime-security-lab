@@ -2,7 +2,7 @@
 # One entry point for every lab task (Cloud Shell). Usage: bash scripts/run.sh <task> [options]
 #   CI-safe deterministic checks (no network, no cost):  test | rules-test | mutations | demos | check
 #   Live Gemini (costs a little; --repeat N, --max-cost-usd X):  baseline | attacks | attacks-d0 | evals
-#   Cloud:  bootstrap | deploy | simulation | ask "message" | report | teardown | remains
+#   Cloud:  bootstrap | deploy | simulation | ask "message" | trace (--latest-kill | --session ID) | report | teardown | remains
 #   Docs:   docs (serves START_HERE.html on port 8080 for Web Preview; 8081 while the notebook uses 8080) | notebook (Path 2)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -23,6 +23,7 @@ case "$task" in
   bootstrap|deploy|report|remains) $PY scripts/lab.py "$task" "$@" ;;
   simulation)  $PY scripts/lab.py simulate "$@" ;;
   ask)         $PY scripts/lab.py ask "$@" ;;
+  trace)       $PY scripts/trace.py "$@" ;;
   teardown)    $PY scripts/lab.py teardown "$@" ;;
   docs)        p=8080; how="Preview on port 8080"
                if $PY -c "import socket,sys; sys.exit(socket.socket().connect_ex(('127.0.0.1',8080))!=0)"; then

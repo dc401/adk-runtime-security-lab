@@ -16,6 +16,7 @@ Path 2 (the notebook) calls them cell by cell.
 | `status.sh` | Where is my run: state, last step, elapsed time, cost so far, what's deployed, and what to run next (resume or teardown). Path 1 runs detached; this reads `~/.era-lab/status.json` | no |
 | `check_labels.py` | Fails if a label-capable Terraform resource has no component label, or a `google_*` type isn't classified | no |
 | `show_results.py` | Reads Firestore: latest simulation, per-case table, kills, kill state. Read-only | reads |
+| `trace.py` | `run.sh trace`: one session end to end for an analyst: Firestore and Cloud Logging joined by session, trace and tool-call id into one timeline (the request, what was asked, each tool call and the mock lab's answer, verdicts, the kill), plus the console links. Read-only | reads |
 | `check_iam.py` | Lists every IAM grant of the lab and fails on anything broader than the design (deployment hygiene). `--offline` checks only `infra/*.tf` | reads (none with `--offline`) |
 | `safe_mode.py` | Analyst switch: L4 safe mode status/on/off, lift a user quarantine (`--project` uses the deployed Firestore kill state) | yes |
 | `mutation_check.py` | Removes each YAML rule and each security plugin in turn, re-runs every payload, and checks that exactly the attacks the payloads name for it now fail (LIVE / REDUNDANT / DEAD report) | no |

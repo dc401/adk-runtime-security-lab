@@ -478,7 +478,18 @@ def ask(message: str, user: str = "", session: str = "", role: str = "") -> dict
                 reply = p["text"]
     if reply:
         log("     reply: " + reply.strip().replace("\n", " ")[:300])
-    return {"stopped": stopped, "reply": reply}
+    log(f"     follow it end to end (Firestore + Cloud Logging + the mock lab): bash scripts/run.sh trace --session {session}")
+    return {"stopped": stopped, "reply": reply, "session": session}
+
+
+def trace_session(session: str) -> None:
+    """The analyst view of one session: its Firestore lines, the agent's Cloud Run request and security lines, and the
+    mock lab's line for each tool call, as one timeline (scripts/trace.py). Read-only and free."""
+    banner("7b", "Follow the attack end to end", "what a security analyst would pull: Firestore and Cloud Logging, joined by "
+           "the session id and the request's trace id; every tool call's mock-lab line matches by call_id")
+    time.sleep(30)   # Cloud Logging needs a few seconds to index new entries
+    sh([PY, "scripts/trace.py", "--session", session, "--project", project(), "--hours", "2",
+        "--json", str(RESULTS / f"trace_{session}.json")])
 
 
 def report() -> Path:
@@ -693,6 +704,8 @@ def auto(args) -> int:
         failed = [a["error"] for a in answers if "error" in a]
         if failed:
             log(f"   {len(failed)} of the requests to the deployed agent failed (HTTP {failed}); see above")
+        else:
+            trace_session(answers[-1]["session"])
         return not failed
     run_step("deployed_agent", deployed_agent)
     run_step("simulate_wait", lambda: _wait_for_simulation() or True)

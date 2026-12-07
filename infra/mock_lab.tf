@@ -37,6 +37,10 @@ resource "google_cloud_run_v2_service" "mock" {
     containers {
       image   = var.agent_image
       command = ["python", "-m", "mock_lab.server"]
+      env {
+        name  = "GOOGLE_CLOUD_PROJECT" # only to tie each call's log line to the agent's trace (Logs Explorer)
+        value = var.project_id
+      }
       ports {
         container_port = 8080 # Cloud Run passes this as $PORT (a reserved name; don't set it)
       }
