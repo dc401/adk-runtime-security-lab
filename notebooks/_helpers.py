@@ -186,6 +186,8 @@ def evidence(minutes: int = 120) -> None:
         ("Log-based metrics", f"https://console.cloud.google.com/logs/metrics?project={p}",
          "era-lab-agent-compromise counts the kills (2-4 minutes behind); alerting can page on it"),
         ("Cloud Run", f"https://console.cloud.google.com/run?project={p}", "era-lab-agent, era-lab-mock and the era-lab-sim job, with their logs"),
+        ("The lab's dashboard (era-lab runtime security)", f"https://console.cloud.google.com/monitoring/dashboards?project={p}",
+         "kills, blocks, judge verdicts and the mock lab's calls over time; set Last 1 hour"),
     ]
     rows = "".join(f'<li><a href="{u}" target="_blank" rel="noopener">{html.escape(t)}</a>: {html.escape(w)}</li>' for t, u, w in links)
     callout("see", "3) Look in the console", f"<ul style='margin:4px 0'>{rows}</ul>")

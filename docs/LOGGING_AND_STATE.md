@@ -118,6 +118,18 @@ dashboard) are only in the live panel and in Logs Explorer. To fill the charts a
 simulation (`bash scripts/run.sh simulation` or the `gcloud run jobs execute era-lab-sim ... SIM_MODEL=scripted`
 command in START_HERE.html), then set the dashboard's time range to *Last 1 hour*.
 
+**Analyze with the dashboard** (after a Path 1 run, the notebook's Part 7, or your own `run.sh ask` messages; time range
+*Last 1 hour*):
+1. *Kills*: how many, at which level, and from where (`cloud_run_revision` is the deployed agent, `cloud_run_job` the
+   simulation). A second kill for the same user within the L3 window shows as L3: the ladder escalating.
+2. *Blocks and refusals*: which detector stops most (a rule, permissions, tool-call integrity, refused requests). A spike
+   from one detector after a policy change is what tuning looks for.
+3. *Judge verdicts*: KILL versus ALLOW (and timeouts, which fail closed). Many KILLs on normal work would be false alarms.
+4. *Mock lab calls*: what really ran against the target. Compare it with the kills and blocks: an attack that was
+   stopped has no mock-lab call for its tool, and that absence is the proof.
+5. Pick one line in the logs panel, choose *Show entries for this trace*, then run `bash scripts/run.sh trace --session ID`
+   with its `root_session_id` for the whole story.
+
 **Logs Explorer queries** (free; paste one into Logging, Logs Explorer; *Save* keeps it in your project's saved queries):
 
 | To see | Query |
