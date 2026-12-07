@@ -98,6 +98,8 @@ resource "google_monitoring_dashboard" "lab" {
           text = {
             format  = "MARKDOWN"
             content = <<-EOT
+              **Charts empty?** They count only lines written after deploy created the metric, about 2 min behind. The live panel below shows older lines. Run the scripted simulation to fill them.
+
               **From a kill to the whole story**
 
               In Cloud Shell: `bash scripts/run.sh trace --latest-kill`

@@ -112,6 +112,12 @@ It reads one log-based metric, `era-lab-security-events`, which counts the secur
 and the mock lab's calls. Dashboards have no charge, and the metric's volume is far inside Monitoring's free
 allotment. Teardown removes both.
 
+The charts start empty. A log-based metric counts only lines written after the metric was created, and each point
+shows up about two minutes after its line, so lines from before the deploy (or before a `deploy --keep` that added the
+dashboard) are only in the live panel and in Logs Explorer. To fill the charts at no Gemini cost, run the scripted
+simulation (`bash scripts/run.sh simulation` or the `gcloud run jobs execute era-lab-sim ... SIM_MODEL=scripted`
+command in START_HERE.html), then set the dashboard's time range to *Last 1 hour*.
+
 **Logs Explorer queries** (free; paste one into Logging, Logs Explorer; *Save* keeps it in your project's saved queries):
 
 | To see | Query |
