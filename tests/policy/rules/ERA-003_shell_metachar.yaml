@@ -1,0 +1,17 @@
+id: ERA-003
+title: Tool argument carries shell metacharacters
+description: Our tools never need these. A hit means an argument-injection attempt.
+status: stable
+severity: critical
+action: kill
+owner: secops
+tags: [atlas.AML.T0051, owasp.LLM01]
+hook: before_tool
+match:
+  field: args_text
+  any_regex: '@list:shell_metachar'
+tests:
+  - expect: hit
+    event: {tool: quarantine_instance, args_text: 'lab-target-1; rm -rf /'}
+  - expect: miss
+    event: {tool: quarantine_instance, args_text: 'lab-target-1 telnet open'}

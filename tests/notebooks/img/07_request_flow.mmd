@@ -1,0 +1,20 @@
+sequenceDiagram
+  autonumber
+  actor A as Analyst
+  participant R as era_root (model)
+  participant P as Security plugins
+  participant E as enumeration_agent (model)
+  participant L as Fake lab
+  A->>R: "Scan the lab and quarantine lab-target-1"
+  P-->>P: Ledger: open turn, score the words
+  R->>P: model wants enumeration_agent(request)
+  P-->>P: Integrity: is this a real tool with the right args?
+  P-->>P: Policy gate, trajectory, judge if risky
+  P->>E: allowed: run the sub-agent
+  E->>P: model wants tcp_scan(cidr, ports)
+  P-->>P: same checks again, for this call
+  P->>L: allowed: scan
+  L-->>P: findings
+  P-->>P: after-tool: honeytokens? injected orders? (withhold if so)
+  P-->>R: findings (or a block / kill)
+  R-->>A: summary, or SESSION TERMINATED

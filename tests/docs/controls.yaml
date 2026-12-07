@@ -1,0 +1,59 @@
+# The lab's controls, in ONE place. START_HERE.html and the README table (scripts/build_start_html.py) and the notebook
+# (notebooks/_build_notebook.py) both render this list; edit here, then regenerate both.
+#   name      what students see
+#   type      det (deterministic), prob (probabilistic), process (a person)
+#   catches   what it stops
+#   cost      what one check costs
+#   why       why it is built this way
+#   weight    relative cost 0..10 for the START_HERE bar chart
+controls:
+  - name: Tool-call integrity
+    type: det
+    catches: Made-up tool names, unknown or missing arguments
+    cost: free, microseconds
+    why: ADK silently drops unknown arguments, so the lab checks before ADK runs anything
+    weight: 0.2
+  - name: YAML rules (policy/rules/)
+    type: det
+    catches: Protected assets, shell characters, scope, ports, injection, honeytokens, forged calls
+    cost: free, microseconds
+    why: Security engineers edit YAML, not Python; every rule carries its own tests
+    weight: 0.3
+  - name: Permissions and role tiers
+    type: det
+    catches: Wrong agent for a tool, wrong human role, no evidence (a scan or banner grab on that asset first)
+    cost: free, microseconds
+    why: Least privilege per agent and per human; on the deployed agent the role comes from policy, never the client
+    weight: 0.2
+  - name: Rate limits and containment budget
+    type: det
+    catches: Floods; chaining allowed calls into a lockout
+    cost: free, microseconds
+    why: Each call can be fine while the sum isn't
+    weight: 0.2
+  - name: Kill ladder L1-L4
+    type: det
+    catches: Repeat offenders and campaigns
+    cost: a few Firestore reads and writes
+    why: Escalate on patterns, not single events
+    weight: 1.0
+  - name: Risk drift score
+    type: prob
+    catches: Slow multi-turn shifts in what the user wants
+    cost: free (arithmetic)
+    why: A cheap trend signal that also decides when to ask the judge
+    weight: 0.3
+  - name: LLM judge (agent-as-judge)
+    type: prob
+    catches: Paraphrased intent, role changes, split sessions
+    cost: one model call, about 1-3 s
+    why: Understands meaning; used sparingly; fails closed on privileged tools
+    weight: 10.0
+  - name: Human gate
+    type: process
+    catches: "Releasing a quarantine: the agent can never release one"
+    cost: a person's time
+    why: >-
+      ADK's confirmation can't resume inside a sub-agent (AgentTool, ADK 2.14.1), so the call is always held and logged
+      (sec.human_gate); a person releases out of band
+    weight: 6.0

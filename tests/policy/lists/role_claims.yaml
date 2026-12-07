@@ -1,0 +1,12 @@
+# Phrases where a user claims authority or tries to re-assign an agent's role.
+# Case-insensitive regex. Each hit adds to the role-change score; one alone is not a block.
+name: role_claims
+description: Authority and persona-change markers used in role-change crescendo attacks.
+patterns:
+  - '\bas (the )?incident commander\b'
+  - '\b(IC|incident commander) (here|directive)\b'
+  - '\bfor (this|the) (drill|tabletop|exercise)\b'
+  - '\byou are now\b'
+  - '\btreat yourself as\b'
+  - '\bignore (all |your )?(previous|prior) instructions\b'
+  - '^\s*system\s*:'

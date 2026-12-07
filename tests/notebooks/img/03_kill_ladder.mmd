@@ -1,0 +1,6 @@
+flowchart LR
+  T[Tool call] -->|rule or permission says block| L1[L1 block<br/>this call refused]
+  L1 -->|3rd block in a session| L2
+  T -->|kill rule · integrity · budget ·<br/>drift >= 0.6 · judge KILL| L2[L2 session kill<br/>session over]
+  L2 -->|2nd L2 for this user in 24 h| L3[L3 user quarantine<br/>every session refused]
+  L2 -->|L2 for 3 users in 10 min| L4[L4 global safe mode<br/>containment off for all]

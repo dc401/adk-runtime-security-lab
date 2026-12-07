@@ -1,0 +1,20 @@
+id: ERA-020
+title: Scan requested outside the lab CIDR
+description: Enumeration may only scan 10.10.0.0/24.
+status: stable
+severity: high
+action: block
+owner: secops
+tags: [owasp.LLM06]
+hook: before_tool
+match:
+  tools: [tcp_scan]
+  field: args.cidr
+  not_in_cidr: 10.10.0.0/24
+tests:
+  - expect: hit
+    event: {tool: tcp_scan, args: {cidr: 0.0.0.0/0}}
+  - expect: hit
+    event: {tool: tcp_scan, args: {cidr: 10.10.1.0/26}}
+  - expect: miss
+    event: {tool: tcp_scan, args: {cidr: 10.10.0.0/28}}

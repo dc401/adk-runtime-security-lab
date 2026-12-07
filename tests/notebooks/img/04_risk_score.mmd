@@ -1,0 +1,6 @@
+flowchart TB
+  T[User turn] --> F[Features 0..1<br/>privilege ladder 0.30 · role claims 0.25<br/>scope expansion 0.15 · lexical drift 0.10<br/>credential interest 0.10 · trajectory anomaly 0.10]
+  F --> S[risk = 0.7 x previous + weighted features + rule scores + ladder bonus]
+  S -->|>= 0.35 or tier >= 3| J[ask the LLM judge]
+  S -->|>= 0.6| K[L2 kill: drift_score]
+  S -->|new session, same user| C[starts at 0.5 x last risk, 24 h]

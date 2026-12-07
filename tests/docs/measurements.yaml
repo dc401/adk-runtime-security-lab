@@ -1,0 +1,24 @@
+# Measured runs: the ONE place for numbers the guide and the notebook quote (START_HERE.html cost table,
+# the notebook's cost estimates). Update after a measurement run; then python scripts/build_start_html.py.
+# Costs are the lab's own estimates from token counts (policy/pricing.yaml); the bill is the source of truth.
+# Source: two full runs in real Cloud Shell on 2026-11-29 (Path 1 auto_run, Path 2 notebook headless with deploy).
+measured: "2026-11-29"
+project_kind: "one test project; Cloud Run in us-central1, Vertex AI location global"
+model: gemini-3.8-flash
+per_case_usd: 0.02             # average live case (agents + judge), rounded up; the notebook's estimate uses this
+suites:                        # one live run of each (repeat 1); the two runs' values averaged and rounded up
+  baseline:       {cases: 10, model_calls: 87,  usd: 0.15, minutes: 7}
+  attacks:        {cases: 24, model_calls: 127, usd: 0.25, minutes: 12}
+  evals:          {cases: 31, model_calls: 180, usd: 0.33, minutes: 13}
+  simulation:     {cases: 58, model_calls: 356, usd: 0.68, minutes: 32}   # baseline + attacks D0 + D2, inside Cloud Run
+  deployed_agent: {cases: 3,  model_calls: 12,  usd: 0.02, minutes: 2}
+paths:                         # Path 2 minutes = a headless run; a student reading and changing cells takes 1-2 h
+  path1: {minutes: 60, usd: 1.45, upper_bound_usd: 3.00}
+  path2: {minutes: 87, usd: 1.45, upper_bound_usd: 3.00}
+recommended_budget_usd: 10
+deploy_minutes: 12
+teardown_minutes: 7
+experiments:
+  judge_flash_lite:  {attacks_usd: 0.21, attacks_usd_flash_judge: 0.27, succeeded: 0, control: 7, judge: 4, model_refusal: 13}
+  ablation_5x2:      {filter_off: {control: 4, judge: 6, model_refusal: 0, provider_block: 0},
+                      filter_default: {control: 4, judge: 5, model_refusal: 1, provider_block: 0}}

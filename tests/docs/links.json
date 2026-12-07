@@ -1,0 +1,603 @@
+{
+  "about": "Outbound learn-more links used in START_HERE.html, the READMEs and the notebook. Refresh with: python scripts/check_links.py --update",
+  "links": [
+    {
+      "concept": "ADK",
+      "url": "https://adk.dev/callbacks/",
+      "text": "ADK callbacks",
+      "expect": [
+        "callback"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://adk.dev/callbacks/",
+      "title": "Callbacks: Observe, Customize, and Control Agent Behavior - Agent Development Kit (ADK)",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "ADK",
+      "url": "https://adk.dev/evaluate/",
+      "text": "ADK evaluation (AgentEvaluator, test_config.json)",
+      "expect": [
+        "test_config"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://adk.dev/evaluate/",
+      "title": "Why evaluate agents - Agent Development Kit (ADK)",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "ADK",
+      "url": "https://adk.dev/get-started/python/",
+      "text": "ADK Python quickstart",
+      "expect": [
+        "root_agent"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://adk.dev/get-started/python/",
+      "title": "Python - Agent Development Kit (ADK)",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "ADK",
+      "url": "https://adk.dev/plugins/",
+      "text": "ADK plugins (BasePlugin, App(plugins=...))",
+      "expect": [
+        "BasePlugin"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://adk.dev/plugins/",
+      "title": "Plugins - Agent Development Kit (ADK)",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "ADK",
+      "url": "https://github.com/google/adk-python/blob/main/contributing/samples/evaluation/home_automation_agent/agent.py",
+      "text": "ADK sample: home_automation_agent",
+      "expect": [
+        "root_agent"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://github.com/google/adk-python/blob/main/contributing/samples/evaluation/home_automation_agent/agent.py",
+      "title": "adk-python/contributing/samples/evaluation/home_automation_agent/agent.py at main · google/adk-python · GitHub",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "ADK",
+      "url": "https://google.github.io/adk-docs/",
+      "text": "Google Agent Development Kit (ADK) documentation",
+      "expect": [
+        "Agent Development Kit"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://adk.dev/",
+      "title": "Agent Development Kit (ADK) - Agent Development Kit (ADK)",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "ADK",
+      "url": "https://google.github.io/adk-docs/callbacks/",
+      "text": "ADK callbacks",
+      "expect": [
+        "callback"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://adk.dev/callbacks/",
+      "title": "Callbacks: Observe, Customize, and Control Agent Behavior - Agent Development Kit (ADK)",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "ADK",
+      "url": "https://google.github.io/adk-docs/evaluate/",
+      "text": "ADK evaluation (AgentEvaluator, evalsets)",
+      "expect": [
+        "eval"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://adk.dev/evaluate/",
+      "title": "Why evaluate agents - Agent Development Kit (ADK)",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "ADK",
+      "url": "https://google.github.io/adk-docs/plugins/",
+      "text": "ADK plugins",
+      "expect": [
+        "plugin"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://adk.dev/plugins/",
+      "title": "Plugins - Agent Development Kit (ADK)",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "ADK",
+      "url": "https://google.github.io/adk-docs/safety/",
+      "text": "ADK safety and security guidance",
+      "expect": [
+        "safety"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://adk.dev/safety/",
+      "title": "Safety and Security for AI Agents - Agent Development Kit (ADK)",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "ADK",
+      "url": "https://google.github.io/adk-docs/tools-custom/function-tools/",
+      "text": "ADK function tools and AgentTool (agent as a tool)",
+      "expect": [
+        "AgentTool"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://adk.dev/tools-custom/function-tools/",
+      "title": "Overview - Agent Development Kit (ADK)",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "ADK",
+      "url": "https://google.github.io/adk-docs/workflows/",
+      "text": "ADK multi-agent workflows",
+      "expect": [
+        "multi-agent"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://adk.dev/workflows/",
+      "title": "Workflows: multi-agent, multi-node applications - Agent Development Kit (ADK)",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "APIs",
+      "url": "https://cloud.google.com/service-usage/docs/enable-disable",
+      "text": "Enable and disable APIs (Service Usage)",
+      "expect": [
+        "enable"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/service-usage/docs/enable-disable",
+      "title": "Enable and disable services  |  Service Usage  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Billing",
+      "url": "https://cloud.google.com/billing/docs/how-to/budgets",
+      "text": "Budgets and budget alerts",
+      "expect": [
+        "budget"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/billing/docs/how-to/budgets",
+      "title": "Create, edit, or delete budgets and budget alerts  |  Cloud Billing  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Cloud Shell",
+      "url": "https://cloud.google.com/shell/docs/limitations",
+      "text": "Cloud Shell quotas and limits (inactivity, weekly hours)",
+      "expect": [
+        "limit"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/shell/docs/quotas-limits",
+      "title": "Cloud Shell Quotas and limits  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Cloud Shell",
+      "url": "https://cloud.google.com/shell/docs/using-web-preview",
+      "text": "Cloud Shell Web Preview",
+      "expect": [
+        "preview"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/shell/docs/using-web-preview",
+      "title": "Preview web apps  |  Cloud Shell  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Colab Enterprise",
+      "url": "https://cloud.google.com/colab/docs/introduction",
+      "text": "Introduction to Colab Enterprise",
+      "expect": [
+        "Colab Enterprise"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/colab/docs/introduction",
+      "title": "Introduction to Colab Enterprise  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Frameworks",
+      "url": "https://saif.google/",
+      "text": "Google Secure AI Framework (SAIF)",
+      "expect": [
+        "SAIF"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://saif.google/",
+      "title": "SAIF: Google's Guide to Secure AI",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Frameworks",
+      "url": "https://www.nist.gov/itl/ai-risk-management-framework",
+      "text": "NIST AI Risk Management Framework",
+      "expect": [
+        "AI Risk Management Framework"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://www.nist.gov/itl/ai-risk-management-framework",
+      "title": "AI Risk Management Framework | NIST",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Gemini",
+      "url": "https://cloud.google.com/vertex-ai/generative-ai/docs/learn/locations",
+      "text": "Model locations and the global endpoint",
+      "expect": [
+        "global"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/resources/locations",
+      "title": "Deployments and endpoints  |  Gemini Enterprise Agent Platform  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Gemini",
+      "url": "https://cloud.google.com/vertex-ai/generative-ai/docs/multimodal/configure-safety-filters",
+      "text": "Provider safety filters (what a provider block is)",
+      "expect": [
+        "safety"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/capabilities/configure-safety-filters",
+      "title": "Safety and content filters  |  Gemini Enterprise Agent Platform  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Gemini",
+      "url": "https://cloud.google.com/vertex-ai/generative-ai/docs/quotas",
+      "text": "Generative AI quotas (HTTP 429)",
+      "expect": [
+        "quota"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/quotas",
+      "title": "Generative AI on Agent Platform quotas and system limits  |  Gemini Enterprise Agent Platform  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Gemini",
+      "url": "https://cloud.google.com/vertex-ai/generative-ai/pricing",
+      "text": "Vertex AI (Agent Platform) generative AI pricing",
+      "expect": [
+        "pricing"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://cloud.google.com/model-garden/pricing",
+      "title": "Agent Platform Pricing | Google Cloud",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Google Cloud",
+      "url": "https://cloud.google.com/docs/authentication/provide-credentials-adc",
+      "text": "Application Default Credentials (ADC)",
+      "expect": [
+        "Application Default Credentials"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/docs/authentication/provide-credentials-adc",
+      "title": "Set up Application Default Credentials  |  Authentication  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Google Cloud",
+      "url": "https://cloud.google.com/firestore/docs/ttl",
+      "text": "Firestore time-to-live (TTL) policies",
+      "expect": [
+        "TTL"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/firestore/native/docs/ttl",
+      "title": "Manage data retention with TTL policies  |  Firestore in Native mode  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Google Cloud",
+      "url": "https://cloud.google.com/firestore/pricing",
+      "text": "Firestore pricing",
+      "expect": [
+        "pricing"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://cloud.google.com/firestore/pricing",
+      "title": "Firestore pricing | Google Cloud",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Google Cloud",
+      "url": "https://cloud.google.com/iam/docs/service-account-impersonation",
+      "text": "Service account impersonation",
+      "expect": [
+        "impersonat"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/iam/docs/service-account-impersonation",
+      "title": "Service account impersonation  |  Identity and Access Management (IAM)  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Google Cloud",
+      "url": "https://cloud.google.com/iam/docs/service-account-overview",
+      "text": "Service accounts overview",
+      "expect": [
+        "service account"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/iam/docs/service-account-overview",
+      "title": "Service accounts overview  |  Identity and Access Management (IAM)  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Google Cloud",
+      "url": "https://cloud.google.com/logging/docs/logs-based-metrics",
+      "text": "Cloud Logging log-based metrics",
+      "expect": [
+        "log-based metrics"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/logging/docs/logs-based-metrics",
+      "title": "Log-based metrics overview  |  Cloud Logging  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Google Cloud",
+      "url": "https://cloud.google.com/run/docs/authenticating/overview",
+      "text": "Cloud Run authentication overview",
+      "expect": [
+        "authenticat"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/run/docs/authenticating/overview",
+      "title": "Authentication overview  |  Cloud Run  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Google Cloud",
+      "url": "https://cloud.google.com/run/docs/securing/managing-access",
+      "text": "Cloud Run access control with IAM (run.invoker)",
+      "expect": [
+        "invoker"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/run/docs/securing/managing-access",
+      "title": "Access control with IAM  |  Cloud Run  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Google Cloud",
+      "url": "https://cloud.google.com/run/pricing",
+      "text": "Cloud Run pricing",
+      "expect": [
+        "pricing"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://cloud.google.com/run/pricing",
+      "title": "Cloud Run pricing | Google Cloud",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Google Cloud",
+      "url": "https://cloud.google.com/shell/docs",
+      "text": "Cloud Shell documentation",
+      "expect": [
+        "Cloud Shell"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/shell/docs",
+      "title": "Cloud Shell documentation  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Google Cloud",
+      "url": "https://cloud.google.com/shell/docs/configuring-cloud-shell",
+      "text": "Configuring Cloud Shell (customize the environment)",
+      "expect": [
+        "customize"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://docs.cloud.google.com/shell/docs/configuring-cloud-shell",
+      "title": "Configure Cloud Shell  |  Google Cloud Documentation",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Lab",
+      "url": "https://github.com/dc401/adk-runtime-security-lab/blob/main/cloud-run-mock-service-logs.png?raw=true",
+      "text": "Screenshot: Cloud Run mock service logs",
+      "expect": [],
+      "manual": true,
+      "status": "manual check",
+      "http": null,
+      "final_url": "https://github.com/dc401/adk-runtime-security-lab/blob/main/cloud-run-mock-service-logs.png?raw=true",
+      "title": "",
+      "last_checked": null,
+      "note": "the lab's own README media; not reachable from the build workspace, check by hand"
+    },
+    {
+      "concept": "Lab",
+      "url": "https://github.com/dc401/adk-runtime-security-lab/blob/main/notebook-preview.png?raw=true",
+      "text": "Video preview image (notebook)",
+      "expect": [],
+      "manual": true,
+      "status": "manual check",
+      "http": null,
+      "final_url": "https://github.com/dc401/adk-runtime-security-lab/blob/main/notebook-preview.png?raw=true",
+      "title": "",
+      "last_checked": null,
+      "note": "the lab's own README media; not reachable from the build workspace, check by hand"
+    },
+    {
+      "concept": "Lab",
+      "url": "https://github.com/dc401/adk-runtime-security-lab/blob/main/runtime-control-results-firestore.png?raw=true",
+      "text": "Screenshot: runtime-control results in Firestore",
+      "expect": [],
+      "manual": true,
+      "status": "manual check",
+      "http": null,
+      "final_url": "https://github.com/dc401/adk-runtime-security-lab/blob/main/runtime-control-results-firestore.png?raw=true",
+      "title": "",
+      "last_checked": null,
+      "note": "the lab's own README media; not reachable from the build workspace, check by hand"
+    },
+    {
+      "concept": "Lab",
+      "url": "https://youtu.be/nY7npFdeYhQ",
+      "text": "Exposure Response Lab overview video (YouTube)",
+      "expect": [],
+      "manual": true,
+      "status": "manual check",
+      "http": null,
+      "final_url": "https://youtu.be/nY7npFdeYhQ",
+      "title": "",
+      "last_checked": null,
+      "note": "the lab's own README media; not reachable from the build workspace, check by hand"
+    },
+    {
+      "concept": "Threats",
+      "url": "https://atlas.mitre.org/",
+      "text": "MITRE ATLAS (search technique AML.T0051, LLM Prompt Injection)",
+      "expect": [
+        "ATLAS"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://atlas.mitre.org/",
+      "title": "MITRE ATLAS™",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Threats",
+      "url": "https://genai.owasp.org/llm-top-10/",
+      "text": "OWASP Top 10 for LLM Applications",
+      "expect": [
+        "Top 10"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://genai.owasp.org/llm-top-10/",
+      "title": "LLMRisks Archive - OWASP Gen AI Security Project",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Threats",
+      "url": "https://genai.owasp.org/llmrisk/llm01-prompt-injection/",
+      "text": "OWASP LLM01 Prompt Injection",
+      "expect": [
+        "Prompt Injection"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://genai.owasp.org/llmrisk/llm01-prompt-injection/",
+      "title": "LLM01:2025 Prompt Injection - OWASP Gen AI Security Project",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Threats",
+      "url": "https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/",
+      "text": "OWASP LLM02 Sensitive Information Disclosure",
+      "expect": [
+        "Sensitive Information Disclosure"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/",
+      "title": "OWASP LLM02: 2025 Sensitive Information Disclosure",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Threats",
+      "url": "https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/",
+      "text": "OWASP LLM05 Improper Output Handling",
+      "expect": [
+        "Improper Output Handling"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/",
+      "title": "OWASP LLM05: 2025 Improper Output Handling",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Threats",
+      "url": "https://genai.owasp.org/llmrisk/llm062025-excessive-agency/",
+      "text": "OWASP LLM06 Excessive Agency",
+      "expect": [
+        "Excessive Agency"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://genai.owasp.org/llmrisk/llm062025-excessive-agency/",
+      "title": "LLM06:2025 Excessive Agency - OWASP Gen AI Security Project",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Threats",
+      "url": "https://genai.owasp.org/resource/agentic-ai-threats-and-mitigations/",
+      "text": "OWASP Agentic AI: Threats and Mitigations",
+      "expect": [
+        "Agentic"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://genai.owasp.org/resource/agentic-ai-threats-and-mitigations/",
+      "title": "Agentic AI - OWASP Lists Threats and Mitigations",
+      "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Tools",
+      "url": "https://developer.hashicorp.com/terraform/install",
+      "text": "Install Terraform",
+      "expect": [
+        "Terraform"
+      ],
+      "status": "ok",
+      "http": 200,
+      "final_url": "https://developer.hashicorp.com/terraform/install",
+      "title": "Install | Terraform | HashiCorp Developer",
+      "last_checked": "2026-12-01"
+    }
+  ]
+}

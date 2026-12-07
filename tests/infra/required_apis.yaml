@@ -1,0 +1,60 @@
+# Every Google Cloud API the lab needs: the ONE list that Terraform (main.tf), scripts/bootstrap.py
+# and START_HERE.html read. tests/test_bootstrap.py fails if a Terraform resource type has no
+# API here, so add the API in this file when you add a new kind of resource.
+#   service:     the API to enable
+#   why:         what breaks without it
+#   used_by:     the lab parts that call it
+#   when:        always (default) | schedule (only with simulation_schedule set) | budget (only with billing_account set)
+#   bootstrap:   true = bootstrap enables it before Terraform runs (Terraform itself needs it)
+apis:
+  - service: serviceusage.googleapis.com
+    why: enabling the other APIs
+    used_by: [bootstrap, terraform google_project_service]
+    bootstrap: true
+  - service: cloudresourcemanager.googleapis.com
+    why: reading the project and its IAM policy; checking your permissions
+    used_by: [bootstrap, terraform google_project_iam_member]
+    bootstrap: true
+  - service: cloudbilling.googleapis.com
+    why: checking that billing is enabled before anything is deployed
+    used_by: [bootstrap]
+    bootstrap: true
+  - service: aiplatform.googleapis.com
+    why: the model endpoint (Vertex AI) for the agents and the judge
+    used_by: [agent, judge, simulation job, Cloud Shell runs, notebook]
+    bootstrap: true
+  - service: iam.googleapis.com
+    why: the lab's service accounts
+    used_by: [terraform google_service_account]
+  - service: iamcredentials.googleapis.com
+    why: ID tokens and impersonation of era-lab-operator-sa
+    used_by: [scripts/ask.py, mock lab calls, impersonation]
+  - service: run.googleapis.com
+    why: the agent, the mock lab and the simulation job run on Cloud Run
+    used_by: [terraform google_cloud_run_v2_service, google_cloud_run_v2_job]
+  - service: firestore.googleapis.com
+    why: kill-switch state and the security log
+    used_by: [terraform google_firestore_database, agent, simulation, show_results]
+  - service: artifactregistry.googleapis.com
+    why: the container image registry
+    used_by: [terraform google_artifact_registry_repository, Cloud Build]
+  - service: cloudbuild.googleapis.com
+    why: building the container image
+    used_by: [scripts/lab.py deploy]
+  - service: storage.googleapis.com
+    why: the build-source bucket
+    used_by: [terraform google_storage_bucket, Cloud Build]
+  - service: logging.googleapis.com
+    why: Cloud Run logs and the kill-switch log metric (observability)
+    used_by: [terraform google_logging_metric, show_results]
+  - service: monitoring.googleapis.com
+    why: the optional alert policy on the kill-switch metric (observability)
+    used_by: [terraform google_monitoring_alert_policy]
+  - service: cloudscheduler.googleapis.com
+    why: the optional schedule for the simulation job
+    used_by: [terraform google_cloud_scheduler_job]
+    when: schedule
+  - service: billingbudgets.googleapis.com
+    why: the optional budget alert (only when billing_account is set)
+    used_by: [terraform google_billing_budget]
+    when: budget

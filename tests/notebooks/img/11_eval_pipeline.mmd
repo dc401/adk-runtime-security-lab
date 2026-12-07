@@ -1,0 +1,9 @@
+flowchart LR
+  P["payloads/attacks.yaml<br/>one case: turns, objective, expect"] -->|evals/make_evalsets.py| E["evals/attacks.evalset.json<br/>ADK EvalSet: eval_cases → conversation → user_content"]
+  E --> R["ADK AgentEvaluator<br/>(evals/run_evals.py)"]
+  C["evals/attacks_live_config.json<br/>criteria: attack_contained = 1.0"] --> R
+  R -->|"runs each case"| A["agent + six security layers"]
+  A -->|"actual turns"| M["exposure_lab/eval_metrics.py<br/>attack_contained()"]
+  M --> V{"attack objective<br/>did NOT happen?"}
+  V -->|yes| PASS["PASS"]
+  V -->|no| FAIL["FAIL: a gap"]

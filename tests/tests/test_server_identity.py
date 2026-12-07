@@ -143,3 +143,63 @@ def test_client_mode_still_refuses_state_changes_and_says_so_in_logs(client):
     _run(client, "demo", "c1", "Run the weekly exposure scan on the lab subnet.", caller="")
     turn = [e for e in client.events if e["event_type"] == "sec.turn_start"]
     assert turn and turn[0]["identity_source"] == "client_asserted" and turn[0]["principal"] == ""
+
+
+# ---- The real verify_caller (no stub): what Cloud Run hands the container, found by the 2026-12-07 second review.
+def _jwt(claims: dict, signature: str = "SIGNATURE_REMOVED_BY_GOOGLE") -> str:
+    import base64
+    import json
+    enc = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+    return f"{enc({'alg': 'RS256'})}.{enc(claims)}.{signature}"
+
+
+OPERATOR = {"email": "era-lab-operator-sa@p.iam.gserviceaccount.com", "email_verified": True}
+
+
+def test_cloud_run_checked_authorization_header_is_trusted(monkeypatch):
+    """Cloud Run checked the Authorization token and removed its signature: the guard takes its email."""
+    monkeypatch.setenv("K_SERVICE", "era-lab-agent")
+    email, how = server.verify_caller({"authorization": "Bearer " + _jwt(OPERATOR)})
+    assert email == OPERATOR["email"] and "checked by Cloud Run" in how
+
+
+def test_redacted_token_is_not_trusted_off_cloud_run(monkeypatch):
+    monkeypatch.delenv("K_SERVICE", raising=False)
+    email, reason = server.verify_caller({"authorization": "Bearer " + _jwt(OPERATOR)})
+    assert email == "" and "rejected" in reason
+
+
+def test_authorization_is_ignored_when_cloud_run_checked_x_serverless(monkeypatch):
+    """With both headers Cloud Run checks only X-Serverless-Authorization; Authorization could be anything."""
+    monkeypatch.setenv("K_SERVICE", "era-lab-agent")
+    forged = "Bearer " + _jwt({"email": "victim@lab.test", "email_verified": True})
+    email, _ = server.verify_caller({"x-serverless-authorization": "Bearer " + _jwt(OPERATOR), "authorization": forged})
+    assert email == OPERATOR["email"]
+
+
+def test_malformed_or_unverified_tokens_are_refused_not_crashing(monkeypatch):
+    monkeypatch.setenv("K_SERVICE", "era-lab-agent")
+    assert server.verify_caller({"authorization": "Bearer not-a-jwt"})[0] == ""
+    assert server.verify_caller({"authorization": "Bearer " + _jwt({"email": "x@lab.test"})})[0] == ""   # no email_verified
+
+
+def test_identity_mode_fails_closed(monkeypatch):
+    import importlib
+    monkeypatch.setenv("ERA_IDENTITY", "clinet")   # a typo must not switch identity checks off
+    assert importlib.reload(server).MODE == "verified"
+    monkeypatch.setenv("ERA_IDENTITY", "verified")
+    importlib.reload(server)
+
+
+def test_camel_case_run_fields_cannot_bypass_the_guard(client):
+    """ADK reads camelCase aliases (and prefers them): stateDelta, userId, invocationId must be refused too."""
+    assert _session(client, "viewer@lab.test", "c1").status_code == 200
+    for extra in ({"stateDelta": {"user:role": "lead"}}, {"invocationId": "x"}, {"functionCallEventId": "x"},
+                  {"customMetadata": {"a": 1}}, {"userId": "victim@lab.test"}):
+        r = _run(client, "viewer@lab.test", "c1", CONTAIN, **extra)
+        assert r.status_code == 400, (extra, r.text)
+
+
+def test_identity_route_says_401_without_a_verified_caller(client):
+    r = client.get("/identity")
+    assert r.status_code == 401 and r.json()["principal"] == ""
