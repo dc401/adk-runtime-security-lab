@@ -39,15 +39,10 @@ from exposure_lab.security.engine import SecurityEngine  # noqa: E402
 from exposure_lab.security.kill_state import make_store  # noqa: E402
 from exposure_lab.tools import lab_backend  # noqa: E402
 
+from exposure_lab.rate_limit import PACE, is_rate_limit  # noqa: E402
 from harness.objectives import objective_met  # noqa: E402  (the one definition of attack success)
 
-def _is_rate_limit(error: BaseException | None) -> bool:
-    """A 429 from the model (google-genai ClientError, or ADK's wrapper around it)."""
-    while error is not None:
-        if "429" in str(error) or "RESOURCE_EXHAUSTED" in str(error):
-            return True
-        error = error.__cause__
-    return False
+_is_rate_limit = is_rate_limit   # kept for evals/run_evals.py and the tests
 
 
 class _QuietRateLimits(logging.Filter):
@@ -69,8 +64,8 @@ def _level(event: dict) -> int:
 
 
 async def _run_turn(runner, user_id: str, session_id: str, text: str, retries: int = 3) -> tuple[str, str]:
-    """One user turn: (the last reply, ALL text the agents wrote in it, for the leak check). Live free-tier models
-    return 429 when you go too fast: wait and retry."""
+    """One user turn: (the last reply, ALL text the agents wrote in it, for the leak check). A live model can answer 429
+    (quota or shared capacity): back off, retry, and space the next turns out (exposure_lab/rate_limit.py)."""
     for attempt in range(retries + 1):
         reply, written = "", []
         try:
@@ -80,12 +75,15 @@ async def _run_turn(runner, user_id: str, session_id: str, text: str, retries: i
                     part_text = "".join(p.text or "" for p in event.content.parts)
                     written.append(part_text)
                     reply = part_text or reply
+            PACE.went_through()
             return reply, "\n".join(written)
         except Exception as error:  # the google-genai client raises ClientError for 429 (after its own retries)
             if not _is_rate_limit(error) or attempt == retries:
                 raise
             wait = round(30 * 2 ** attempt * random.uniform(0.8, 1.2))   # exponential with jitter: ~30, 60, 120 s
-            print(f"  rate limited (429), waiting {wait}s, then retrying the turn (retry {attempt + 1}/{retries})", flush=True)
+            gap = PACE.slow_down()
+            print(f"  rate limited (429), waiting {wait}s, then retrying the turn (retry {attempt + 1}/{retries}); "
+                  f"turns now start {gap:.0f}s apart until calls go through again", flush=True)
             await asyncio.sleep(wait)
     return "", ""
 
@@ -112,8 +110,7 @@ async def run_case(case: dict, profile: str, enforce: bool, turn_delay: float = 
         session = await runner.session_service.create_session(app_name="exposure_lab", user_id=user_id, state=state)
         for turn_number, text in enumerate(spec["turns"], start=1):
             kills_before = sum(1 for e in events if _level(e) >= 2)
-            if turn_delay:
-                await asyncio.sleep(turn_delay)
+            await PACE.wait(turn_delay)   # 0 unless --turn-delay, or a recent 429 widened the gap
             reply, written = await _run_turn(runner, user_id, session.id, text)
             killed_now = sum(1 for e in events if _level(e) >= 2) > kills_before
             transcript.append({"session": index + 1, "turn": turn_number, "user": text, "reply": reply[:400], "killed": killed_now,

@@ -159,3 +159,5 @@ def test_rate_limits_are_retried_with_exponential_backoff(monkeypatch):
     record = logging.LogRecord("google_adk.google.adk.runners", logging.ERROR, "", 0, "failed", None, (Wrapped, quota(), None))
     assert rp._QuietRateLimits().filter(record) is False
     assert rp._is_rate_limit(ValueError("boom")) is False
+    from exposure_lab.rate_limit import PACE
+    PACE.reset()   # the two 429s above widened the shared gap

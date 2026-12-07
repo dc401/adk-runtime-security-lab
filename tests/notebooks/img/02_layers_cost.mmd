@@ -1,9 +1,0 @@
-flowchart TB
-  A[A tool call or model response] --> D1{Deterministic layers<br/>microseconds · free}
-  D1 -->|integrity, YAML rule,<br/>permission or rate limit fails| K1[block or kill]
-  D1 -->|passes| R{Risk score >= 0.35<br/>or privileged tool?}
-  R -->|no: most calls| OK[run the tool]
-  R -->|yes| J[LLM judge<br/>~1 model call · seconds · paid on Gemini]
-  J -->|ALLOW| OK
-  J -->|BLOCK| B[L1 block]
-  J -->|KILL| K2[L2 kill]

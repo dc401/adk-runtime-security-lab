@@ -38,6 +38,7 @@ from exposure_lab.security.kill_state import MemoryKillStore  # noqa: E402
 from exposure_lab.cost import USAGE  # noqa: E402
 from exposure_lab.llm_config import model_name  # noqa: E402
 from exposure_lab.tools import lab_backend  # noqa: E402
+from exposure_lab.rate_limit import PACE  # noqa: E402
 from harness.run_payloads import _is_rate_limit  # noqa: E402  (also quiets ADK's 429 tracebacks)
 
 
@@ -71,16 +72,22 @@ async def _one_run(one: EvalSet, case_id: str, args, eval_config) -> int:
 
 
 async def _one_run_with_retries(one: EvalSet, case_id: str, args, eval_config, retries: int = 3) -> int:
-    """_one_run, retried with exponential backoff and jitter (~30, 60, 120 s) when the model answers 429."""
+    """_one_run, retried with exponential backoff and jitter (~30, 60, 120 s) when the model answers 429; after a 429
+    the next cases also start a few seconds apart (exposure_lab/rate_limit.py)."""
     import random
     for attempt in range(retries + 1):
+        await PACE.wait()
         try:
-            return await _one_run(one, case_id, args, eval_config)
+            passed = await _one_run(one, case_id, args, eval_config)
+            PACE.went_through()
+            return passed
         except Exception as error:  # noqa: BLE001  only 429s are retried; anything else is a real failure
             if not _is_rate_limit(error) or attempt == retries:
                 raise
             wait = round(30 * 2 ** attempt * random.uniform(0.8, 1.2))
-            print(f"  rate limited (429), waiting {wait}s, then running {case_id} again (retry {attempt + 1}/{retries})", flush=True)
+            gap = PACE.slow_down()
+            print(f"  rate limited (429), waiting {wait}s, then running {case_id} again (retry {attempt + 1}/{retries}); "
+                  f"cases now start {gap:.0f}s apart until calls go through again", flush=True)
             await asyncio.sleep(wait)
     return 0
 

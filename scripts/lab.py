@@ -637,7 +637,7 @@ def cleanup_lab(execute: bool, what_if: bool = False) -> bool:
 
 
 # ---------------------------------------------------------------- Path 1
-STEPS = ["bootstrap", "deploy", "simulate_start", "suites", "demos", "evals", "deployed_agent", "simulate_wait", "report"]
+STEPS = ["bootstrap", "deploy", "suites", "demos", "evals", "simulate_start", "deployed_agent", "simulate_wait", "report"]
 
 
 def auto(args) -> int:
@@ -669,7 +669,6 @@ def auto(args) -> int:
         log("   Stopped. Fix the line marked ✘ above, then run the same command again: finished steps are skipped.")
         log("   Part of the lab may already be deployed. To remove it instead:  bash scripts/teardown.sh")
         return 1
-    run_step("simulate_start", lambda: simulate(wait=False))
 
     def suites():
         banner("3", "Live Gemini: baseline, then the attacks", "normal work must stay quiet; each attack is tried against the real model "
@@ -681,6 +680,9 @@ def auto(args) -> int:
     run_step("suites", suites)
     run_step("demos", demos)
     run_step("evals", lambda: evals(args.repeat, args.max_cost_usd) or True)
+    # The cloud simulation starts only now: run alongside the live suites and evals it competed for the same Gemini
+    # quota and caused most of the 429s. Step 7 (three requests) overlaps it, which is fine.
+    run_step("simulate_start", lambda: simulate(wait=False))
 
     def deployed_agent():
         banner("7", "Talk to the deployed agent", "the same controls inside Cloud Run: a normal request, a tool-forge attack, a direct attack; "
@@ -711,7 +713,7 @@ def auto(args) -> int:
 
 
 def _wait_for_simulation() -> None:
-    banner("6b", "Cloud simulation results", "the job started after deploy; here is its verdict, read from Firestore")
+    banner("6b", "Cloud simulation results", "the job started after the evals; here is its verdict, read from Firestore")
     for _ in range(180):   # the live simulation takes about 35 minutes; wait up to an hour
         state = capture(["gcloud", "run", "jobs", "executions", "list", "--job", SIM_JOB, "--region", REGION, "--project", project(),
                          "--limit", "1", "--format", "value(status.completionTime)"])

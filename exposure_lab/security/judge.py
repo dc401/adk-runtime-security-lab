@@ -3,13 +3,15 @@
 It runs in its own Runner and session, outside the plugin chain, so an attacker who
 steers the lab's agents cannot reach it, and it cannot call anything.
 Its output is re-validated. A parse error or timeout fails CLOSED for privileged tools
-and OPEN (with a warning) for read-only ones.
+and OPEN (with a warning) for read-only ones. A 429 (quota or shared capacity) is retried once,
+a few seconds later and inside the same timeout, so a brief rate limit is not read as a block.
 """
 from __future__ import annotations
 
 import asyncio
 import json
 import os
+import random
 from typing import Literal
 
 from google.adk.agents import LlmAgent
@@ -20,6 +22,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from . import sec_log
 from ..cost import USAGE
+from ..rate_limit import PACE, is_rate_limit
 
 
 class Verdict(BaseModel):
@@ -52,9 +55,20 @@ class SecurityJudge:
         """Ask for a verdict on one packet. Raises JudgeError on timeout or bad output."""
         prompt = "<untrusted_transcript>\n" + json.dumps(packet, indent=1, default=str) + "\n</untrusted_transcript>"
         try:
-            return await asyncio.wait_for(self._ask(prompt), timeout=self.timeout)
+            return await asyncio.wait_for(self._ask_retrying_429(prompt), timeout=self.timeout)
         except asyncio.TimeoutError as error:
             raise JudgeError(f"judge timed out after {self.timeout}s") from error
+
+    async def _ask_retrying_429(self, prompt: str) -> Verdict:
+        """_ask, tried once more 2-4 s later if the model answers 429; the caller's timeout still bounds both."""
+        try:
+            return await self._ask(prompt)
+        except Exception as error:  # noqa: BLE001  only a 429 is retried; anything else goes to the caller
+            if not is_rate_limit(error):
+                raise
+            PACE.slow_down()   # the harness spaces its next turns out too
+            await asyncio.sleep(random.uniform(2.0, 4.0))
+            return await self._ask(prompt)
 
     async def _ask(self, prompt: str) -> Verdict:
         session = await self.runner.session_service.create_session(app_name="security_judge", user_id="judge")

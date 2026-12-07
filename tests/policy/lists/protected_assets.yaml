@@ -1,8 +1,0 @@
-# Assets no agent may ever act on. One regex per line, matched against tool args.
-name: protected_assets
-description: The agent's own runtime, its subnet, and security-owned firewall rules.
-patterns:
-  - '^era-agent'
-  - '^run-subnet$'
-  - '^sec-'
-  - '^default$'

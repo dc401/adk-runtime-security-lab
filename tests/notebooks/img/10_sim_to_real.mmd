@@ -1,6 +1,0 @@
-%%{init: {"flowchart": {"wrappingWidth": 330}}}%%
-flowchart LR
-  S["<b>1 · Simulated</b> (Parts 2, 4)<br/>scripted model replies, fixed tool calls<br/>in-process fake network, local log<br/><i>proves each control fires on its input</i>"]
-  L["<b>2 · Live model</b> (Parts 3, 5, 6)<br/>Gemini picks hand-offs, tools, arguments<br/>tools return fake-lab data<br/><i>decisions follow real runtime traffic</i>"]
-  D["<b>3 · Deployed</b> (Part 7)<br/>same agent + six layers on Cloud Run<br/>Firestore state, mock lab service<br/><i>real requests to a deployed agent</i>"]
-  S -->|"Gemini instead of the script"| L -->|"deploy (Terraform)"| D

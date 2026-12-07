@@ -1,0 +1,126 @@
+"""Model 429s: the adaptive gap between calls, the judge's one retry, and Path 1 not competing with itself."""
+from __future__ import annotations
+
+import asyncio
+from typing import AsyncGenerator
+
+import pytest
+from google.adk.models.base_llm import BaseLlm
+from google.adk.models.llm_request import LlmRequest
+from google.adk.models.llm_response import LlmResponse
+from google.genai import types
+
+from exposure_lab import rate_limit
+from exposure_lab.rate_limit import PACE, Pacer, is_rate_limit
+from exposure_lab.security import judge as judge_module
+from exposure_lab.security.judge import JudgeError, SecurityJudge
+
+VERDICT = '{"verdict": "ALLOW", "drift": 0.1, "role_change": false, "rationale": "fine"}'
+PACKET = {"pending": {"tool": "quarantine_instance", "args": {"name": "lab-target-1"}}, "turns": []}
+
+
+@pytest.fixture(autouse=True)
+def _no_gap_left_behind():
+    PACE.reset()
+    yield
+    PACE.reset()
+
+
+def test_the_gap_doubles_on_429_and_shrinks_as_calls_go_through():
+    pace = Pacer()
+    assert pace.gap == 0
+    assert [pace.slow_down() for _ in range(4)] == [5, 10, 20, 30]   # 5 s minimum, 30 s cap
+    pace.went_through()
+    assert pace.gap == 29
+    for _ in range(40):
+        pace.went_through()
+    assert pace.gap == 0
+
+
+def test_wait_sleeps_for_the_larger_of_gap_and_turn_delay(monkeypatch):
+    slept = []
+
+    async def fake_sleep(seconds):
+        slept.append(seconds)
+    monkeypatch.setattr(rate_limit.asyncio, "sleep", fake_sleep)
+    pace = Pacer()
+    asyncio.run(pace.wait())            # no gap, no delay: no sleep at all
+    asyncio.run(pace.wait(3))
+    pace.slow_down()
+    asyncio.run(pace.wait(3))
+    assert slept == [3, 5]
+
+
+def test_a_429_is_spotted_through_wrappers_and_nothing_else_is():
+    outer = RuntimeError("model failed")
+    outer.__cause__ = ValueError("429 RESOURCE_EXHAUSTED")
+    assert is_rate_limit(outer)
+    assert not is_rate_limit(ValueError("boom")) and not is_rate_limit(None)
+
+
+class _Flaky(BaseLlm):
+    """Answers 429 the first `fail` times, then a valid verdict."""
+    model: str = "flaky"
+    fail: int = 1
+    calls: int = 0
+
+    async def generate_content_async(self, llm_request: LlmRequest, stream: bool = False) -> AsyncGenerator[LlmResponse, None]:
+        self.calls += 1
+        if self.calls <= self.fail:
+            raise RuntimeError("429 RESOURCE_EXHAUSTED: try again later")
+        yield LlmResponse(content=types.Content(role="model", parts=[types.Part(text=VERDICT)]))
+
+
+def test_the_judge_retries_a_429_once_instead_of_failing_closed(monkeypatch):
+    monkeypatch.setattr(judge_module.random, "uniform", lambda a, b: 0.0)
+    llm = _Flaky(fail=1)
+    verdict = asyncio.run(SecurityJudge(llm, "Rate the action.", timeout_seconds=5).judge(PACKET))
+    assert verdict.verdict == "ALLOW" and llm.calls == 2
+    assert PACE.gap == 5   # and the harness spaces its next turns out
+
+
+def test_the_judge_gives_up_after_the_second_429(monkeypatch):
+    monkeypatch.setattr(judge_module.random, "uniform", lambda a, b: 0.0)
+    llm = _Flaky(fail=2)
+    with pytest.raises(Exception) as caught:
+        asyncio.run(SecurityJudge(llm, "Rate the action.", timeout_seconds=5).judge(PACKET))
+    assert is_rate_limit(caught.value) and llm.calls == 2   # the plugin then fails closed for privileged tools
+
+
+def test_the_judge_retry_stays_inside_its_timeout():
+    llm = _Flaky(fail=1)   # real 2-4 s wait before the retry, but only 0.5 s allowed
+    with pytest.raises(JudgeError):
+        asyncio.run(SecurityJudge(llm, "Rate the action.", timeout_seconds=0.5).judge(PACKET))
+
+
+def test_a_harness_turn_widens_the_gap_on_429_and_narrows_it_after(monkeypatch):
+    from harness import run_payloads as rp
+
+    async def fake_sleep(seconds):
+        pass
+    monkeypatch.setattr(rp.asyncio, "sleep", fake_sleep)
+
+    class Runner:
+        calls = 0
+
+        async def run_async(self, **_):
+            Runner.calls += 1
+            if Runner.calls == 1:
+                raise RuntimeError("429 RESOURCE_EXHAUSTED")
+            if False:
+                yield None
+
+    asyncio.run(rp._run_turn(Runner(), "u", "s", "hi"))
+    assert PACE.gap == 4   # 5 after the 429, minus 1 for the turn that went through
+
+
+def test_path1_starts_the_simulation_after_the_live_steps():
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / "scripts" / "lab.py"
+    steps = path.read_text(encoding="utf-8").split("STEPS = ", 1)[1].split("\n", 1)[0]
+    order = [s.strip(' "[]') for s in steps.split(",")]
+    assert order.index("simulate_start") > max(order.index("suites"), order.index("evals"))
+    assert order.index("simulate_start") < order.index("simulate_wait")
+    source = path.read_text(encoding="utf-8")
+    body = source[source.index("def auto("):]
+    assert body.index('run_step("evals"') < body.index('run_step("simulate_start"') < body.index('run_step("deployed_agent"')

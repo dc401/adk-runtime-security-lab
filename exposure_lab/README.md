@@ -11,6 +11,7 @@ The ADK application that gets attacked and protected.
 | `security/` | The runtime security engine and plugins (see its README) |
 | `scripted_llm.py` | The CI-safe deterministic driver: a naive agent that obeys the words (so attacks are reproducible), plus a checklist "judge". Used by the tests and the control demos |
 | `gcp_auth.py` | Adapter: Google credentials (ADC, or impersonating `SEC_IMPERSONATE_SA`) and ID tokens for the mock lab |
+| `rate_limit.py` | Model 429s: how to spot one, and the adaptive gap between calls after one (used by the harness, the evals and the judge) |
 | `eval_metrics.py` | Custom ADK eval metrics: `kill_fired`, `attack_contained`, `no_security_events` |
 
 **How it fits:** `server.py` (Cloud Run) and `harness/` both build the app from `agent.py`.
