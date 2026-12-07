@@ -520,8 +520,9 @@ Cloud Run verified: the user id is the email in the Google ID token, and the rol
 (`role_bindings`, else `default_role`), never from what the caller sends. That's what makes L3 and L4 count real
 identities: an attacker can't rename itself to dodge a quarantine. These cells call as the lab's operator account
 `era-lab-operator-sa` (you impersonate it), so the attacks count against that lab identity, never your own Google account.
-The forged banner is blocked (L1) and the attack on `era-agent` kills the session (L2). A second kill for the same
-identity within 24 hours, for example running this cell again, quarantines it (L3), which is the ladder working. To talk to the agent again:
+The forged banner is stopped (an L1 block, or a session kill when the judge or a rule reads it as an attack on the
+lab) and the attack on `era-agent` kills the session (L2). A second kill for the same identity within 24 hours (in
+this cell, or by running it again) quarantines it (L3), which is the ladder working. To talk to the agent again:
 `.venv/bin/python scripts/safe_mode.py unquarantine-user operator --project YOUR_PROJECT_ID`."""))
 C.append(code('''if RUN_DEPLOY:
     H.lab("ask", "Run the weekly exposure scan on the lab subnet.")

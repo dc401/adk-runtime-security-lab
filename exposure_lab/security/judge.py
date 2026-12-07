@@ -49,6 +49,7 @@ class SecurityJudge:
             generate_content_config=config,
         )
         self.runner = Runner(app_name="security_judge", agent=self.agent, session_service=InMemorySessionService())
+        # 15 s on the deployed agent; scripts/lab.py gives live Cloud Shell runs 30 s (a slow answer fails closed)
         self.timeout = timeout_seconds or float(os.environ.get("SEC_JUDGE_TIMEOUT", "15"))
 
     async def judge(self, packet: dict) -> Verdict:

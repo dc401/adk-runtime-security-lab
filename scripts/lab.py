@@ -189,8 +189,10 @@ def ask_user(question: str, minutes: int, default: str) -> str:
 
 
 def live_env() -> dict:
-    """Environment for live Gemini runs from Cloud Shell: Vertex AI with your ADC, local fake lab."""
-    return {"GOOGLE_CLOUD_PROJECT": project(), "SEC_STATE_BACKEND": "memory", "SEC_LOG_BACKEND": "file", "LAB_BACKEND": "local"}
+    """Environment for live Gemini runs from Cloud Shell: Vertex AI with your ADC, local fake lab. The judge gets 30 s
+    here (the deployed agent keeps 15): a slow live Gemini answer must not turn an honest baseline case into a block."""
+    return {"GOOGLE_CLOUD_PROJECT": project(), "SEC_STATE_BACKEND": "memory", "SEC_LOG_BACKEND": "file", "LAB_BACKEND": "local",
+            "SEC_JUDGE_TIMEOUT": os.environ.get("SEC_JUDGE_TIMEOUT", "30")}
 
 
 def demo_env() -> dict:
@@ -706,6 +708,11 @@ def auto(args) -> int:
         if failed:
             log(f"   {len(failed)} of the requests to the deployed agent failed (HTTP {failed}); see above")
         else:
+            kills = sum(1 for a in answers if a.get("stopped") == "session_terminated_by_security")
+            if kills >= 2:
+                log(f"   {kills} session kills for era-lab-operator-sa within 24 h: that identity is now quarantined (L3), the ladder "
+                    "working. Before talking to the agent again (or re-running this step): "
+                    f".venv/bin/python scripts/safe_mode.py unquarantine-user operator --project {project()}")
             trace_session(answers[-1]["session"])
         return not failed
     run_step("deployed_agent", deployed_agent)
