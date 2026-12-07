@@ -90,7 +90,9 @@ RUN_SIMULATION = False              # True: also run the 58-case simulation in C
 
 C.append(md("""### Setup (run this once)
 Finds the lab folder, loads `notebooks/_helpers.py`, reads your project from `gcloud`, and points the model at
-Vertex AI with your Cloud Shell login (Application Default Credentials). No key is involved anywhere."""))
+Vertex AI with your Cloud Shell login (Application Default Credentials). No key is involved anywhere.
+**After a kernel restart** (or reopening the notebook), run the input cell and this cell again first; then continue
+from the cell you were on with Run, *Run Selected Cell and All Below*. Results already in `results/` are kept."""))
 C.append(code('''import os, sys
 from pathlib import Path
 for base in (Path.cwd(), Path.cwd().parent):
