@@ -447,6 +447,8 @@ def ask(message: str, user: str = "", session: str = "", role: str = "") -> dict
     import requests
     url = tf_output("agent_url")
     if not url.startswith("https"):
+        if deploy_running():
+            sys.exit("The deploy is still running (bash scripts/status.sh, or the notebook's deploy cell): wait for it to finish, then ask again")
         sys.exit("The agent isn't deployed yet: run  python scripts/lab.py deploy")
     headers = {"Authorization": f"Bearer {id_token(url)}"}
     who = _whoami(url, headers, user, role)

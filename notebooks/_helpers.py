@@ -114,6 +114,14 @@ def lab_bg(*args: str) -> Path:
     """Start a long step in the background (it survives browser hiccups and closed tabs); returns its log. Use tail()."""
     log = lab_root() / "logs" / f"bg_{args[0]}.log"
     log.parent.mkdir(exist_ok=True)
+    # Already running (the cell was re-run, or the kernel restarted while it ran): follow it instead of starting a
+    # second one, which would be refused and would also overwrite the running step's log.
+    import shutil
+    running = shutil.which("pgrep") and subprocess.run(["pgrep", "-f", f"scripts/lab.py {args[0]}"],
+                                                       capture_output=True, text=True).stdout.split()
+    if running and log.exists() and EXIT_MARK not in log.read_text(encoding="utf-8", errors="replace"):
+        print(f"already running in the background: python scripts/lab.py {args[0]}; following it (log: {log.relative_to(lab_root())})")
+        return log
     cmd = " ".join(shlex.quote(a) for a in (sys.executable, "scripts/lab.py", *args))
     with log.open("w") as f:   # the last line records the exit code, so tail() knows when it ended
         subprocess.Popen(["bash", "-c", f"{cmd}; echo {EXIT_MARK}$?"], cwd=lab_root(), stdout=f, stderr=subprocess.STDOUT,

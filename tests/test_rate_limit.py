@@ -87,7 +87,8 @@ def test_the_judge_gives_up_after_the_second_429(monkeypatch):
     assert is_rate_limit(caught.value) and llm.calls == 2   # the plugin then fails closed for privileged tools
 
 
-def test_the_judge_retry_stays_inside_its_timeout():
+def test_the_judge_retry_stays_inside_its_timeout(monkeypatch):
+    monkeypatch.setenv("SEC_JUDGE_TIMEOUT_RETRIES", "0")   # this test is about the 429 retry alone
     llm = _Flaky(fail=1)   # real 2-4 s wait before the retry, but only 0.5 s allowed
     with pytest.raises(JudgeError):
         asyncio.run(SecurityJudge(llm, "Rate the action.", timeout_seconds=0.5).judge(PACKET))
@@ -139,3 +140,33 @@ def test_auth_error_is_spotted_through_wrappers():
         assert not is_rate_limit(outer)
     assert not is_auth_error(Exception("429 RESOURCE_EXHAUSTED"))
     assert not is_auth_error(None)
+
+
+
+def test_judge_retries_a_timed_out_call_once_and_records_it():
+    from exposure_lab.security.judge import LAST_CALL, Verdict
+    judge = SecurityJudge(_Flaky(fail=0), "Rate the action.", timeout_seconds=0.3)
+    calls = {"n": 0}
+
+    async def ask(prompt):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            await asyncio.sleep(5)   # the first call hangs
+        return Verdict(verdict="ALLOW", drift=0.0, role_change=False, rationale="ok")
+    judge._ask_retrying_429 = ask
+
+    async def run():
+        return await judge.judge(PACKET), LAST_CALL.get()
+    verdict, meta = asyncio.run(run())
+    assert verdict.verdict == "ALLOW"
+    assert meta["attempts"] == 2 and meta["timeouts"] == 1
+
+
+def test_judge_fails_closed_after_the_retry_also_times_out():
+    judge = SecurityJudge(_Flaky(fail=0), "Rate the action.", timeout_seconds=0.1)
+
+    async def ask(prompt):
+        await asyncio.sleep(5)
+    judge._ask_retrying_429 = ask
+    with pytest.raises(JudgeError, match="2 attempt"):
+        asyncio.run(judge.judge(PACKET))

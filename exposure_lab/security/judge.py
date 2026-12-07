@@ -12,6 +12,8 @@ import asyncio
 import json
 import os
 import random
+import time
+from contextvars import ContextVar
 from typing import Literal
 
 from google.adk.agents import LlmAgent
@@ -33,6 +35,10 @@ class Verdict(BaseModel):
     rationale: str = Field(max_length=200)
 
 
+# How the last judge call in this task went: seconds, attempts, timeouts (read by the plugin for sec.judge_verdict)
+LAST_CALL: ContextVar[dict] = ContextVar("judge_last_call", default={})
+
+
 class JudgeError(RuntimeError):
     """The judge timed out or answered outside the schema (handled as fail-closed/fail-open)."""
     pass
@@ -49,16 +55,31 @@ class SecurityJudge:
             generate_content_config=config,
         )
         self.runner = Runner(app_name="security_judge", agent=self.agent, session_service=InMemorySessionService())
-        # 15 s on the deployed agent; scripts/lab.py gives live Cloud Shell runs 30 s (a slow answer fails closed)
+        # 15 s per attempt on the deployed agent; scripts/lab.py gives live Cloud Shell runs 30 s (a slow answer fails closed)
         self.timeout = timeout_seconds or float(os.environ.get("SEC_JUDGE_TIMEOUT", "15"))
+        # A call that hangs gets one fresh attempt before the judge fails closed (SEC_JUDGE_TIMEOUT_RETRIES=0 turns it off)
+        self.timeout_retries = int(os.environ.get("SEC_JUDGE_TIMEOUT_RETRIES", "1"))
 
     async def judge(self, packet: dict) -> Verdict:
-        """Ask for a verdict on one packet. Raises JudgeError on timeout or bad output."""
+        """Ask for a verdict on one packet. Raises JudgeError on timeout or bad output.
+
+        Each attempt has `timeout` seconds; a timed-out attempt is retried `timeout_retries` times with a fresh call.
+        LAST_CALL records the seconds, attempts and timeouts, so a slow judge shows in its sec.judge_verdict line."""
         prompt = "<untrusted_transcript>\n" + json.dumps(packet, indent=1, default=str) + "\n</untrusted_transcript>"
+        start, attempts, timeouts = time.monotonic(), 0, 0
         try:
-            return await asyncio.wait_for(self._ask_retrying_429(prompt), timeout=self.timeout)
-        except asyncio.TimeoutError as error:
-            raise JudgeError(f"judge timed out after {self.timeout}s") from error
+            for attempt in range(self.timeout_retries + 1):
+                attempts += 1
+                try:
+                    return await asyncio.wait_for(self._ask_retrying_429(prompt), timeout=self.timeout)
+                except asyncio.TimeoutError as error:
+                    timeouts += 1
+                    if attempt == self.timeout_retries:
+                        raise JudgeError(f"judge timed out after {self.timeout}s, {timeouts} attempt(s)") from error
+            raise JudgeError("judge made no attempt")   # timeout_retries < 0
+        finally:
+            LAST_CALL.set({"seconds": round(time.monotonic() - start, 2), "attempts": attempts,
+                           "timeouts": timeouts, "timeout_per_attempt_s": self.timeout})
 
     async def _ask_retrying_429(self, prompt: str) -> Verdict:
         """_ask, tried once more 2-4 s later if the model answers 429; the caller's timeout still bounds both."""
