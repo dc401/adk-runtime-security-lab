@@ -507,6 +507,7 @@ def report() -> Path:
         "Firestore (sec_alerts, sec_decisions, sec_eval_runs, ...)": f"https://console.cloud.google.com/firestore/databases/era-lab-db/data?project={p}",
         "Kills in Logs Explorer": f"https://console.cloud.google.com/logs/query;query=jsonPayload.event_type%3D%22agent_compromise_suspected%22?project={p}",
         "Kill-switch log metric": f"https://console.cloud.google.com/logs/metrics?project={p}",
+        "Dashboard (era-lab runtime security)": f"https://console.cloud.google.com/monitoring/dashboards?project={p}",
         "Cloud Run (era-lab-agent, era-lab-mock, era-lab-sim)": f"https://console.cloud.google.com/run?project={p}",
         "Billing reports": f"https://console.cloud.google.com/billing/reports?project={p}",
     }

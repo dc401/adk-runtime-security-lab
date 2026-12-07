@@ -537,7 +537,8 @@ The `STOP` lines above are only what the user sees. The proof is in three places
    quarantined users and global safe mode (`scripts/show_results.py`);
 2. **Cloud Logging**: the same kill as a CRITICAL entry (`jsonPayload.event_type="agent_compromise_suspected"`), with
    `identity_source=verified` and the operator account as `principal`;
-3. **the console**: links to each, and to the log-based metric that counts kills.
+3. **the console**: links to each, to the log-based metric that counts kills, and to the lab's dashboard
+   (Monitoring, Dashboards, `era-lab runtime security`): kills, blocks, judge verdicts and the mock lab's calls over time.
 
 What it looks like after the three requests above (example; your times and users differ):
 ```
@@ -567,7 +568,9 @@ Firestore links for the same evidence, so you can check each line in the console
 - the blocked call: it has **no** mock-lab line. That absence is the proof it never ran.
 
 The same from a terminal: `bash scripts/run.sh trace --latest-kill`, or `--session ID` for any session
-(`docs/LOGGING_AND_STATE.md`, *Follow one request end to end*)."""))
+(`docs/LOGGING_AND_STATE.md`, *Follow one request end to end*). To search yourself, paste a query from the table in
+`START_HERE.html` section 11 (*Dashboard and Logs Explorer queries*) into Logs Explorer, for example
+`jsonPayload.call_id="..."` with a call id from the timeline: the agent's line and the mock lab's line for that call."""))
 C.append(code('''if RUN_DEPLOY:
     H.py("scripts/trace.py", "--latest-kill", "--project", S["PROJECT"], "--hours", "2")
 else:
@@ -593,7 +596,7 @@ bash scripts/cleanup_lab.sh [--execute]   # only if teardown fails: delete by la
 The cells below run exactly these (`H.lab("teardown")` is `scripts/lab.py teardown`, which `teardown.sh` calls).
 
 Teardown runs `terraform destroy` on everything the lab created: the three Cloud Run resources, Firestore **and all its
-`sec_*` data**, the five service accounts and every grant, the registry and its images, the build bucket, the log metric
+`sec_*` data**, the five service accounts and every grant, the registry and its images, the build bucket, the log metrics, the dashboard
 and the alert. It first checks the plan and **refuses** if it would destroy anything the lab never manages; it retries
 network blips and ends with a **"what remains"** report. Wait about 5 minutes before deploying again (Firestore reuses a database name only then).
 

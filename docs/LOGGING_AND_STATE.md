@@ -97,6 +97,55 @@ By hand, in the console:
 Tokens and header values are never logged (only the name of the header the identity came from), request
 bodies only as redacted copies, and model replies not at all.
 
+## Dashboard and Logs Explorer queries
+
+**The dashboard.** Deploy creates a Cloud Monitoring dashboard, `era-lab runtime security` (Monitoring, Dashboards;
+the Google Cloud counterpart of a CloudWatch dashboard). It shows four charts and two side panels:
+- kills by level, for the deployed agent and the simulation job;
+- blocks and refusals by detector;
+- the judge's verdicts;
+- the mock lab's calls by path, which is what really ran;
+- a live panel of the newest security lines;
+- a short how-to panel with the queries below.
+
+It reads one log-based metric, `era-lab-security-events`, which counts the security lines that reach Cloud Logging
+and the mock lab's calls. Dashboards have no charge, and the metric's volume is far inside Monitoring's free
+allotment. Teardown removes both.
+
+**Logs Explorer queries** (free; paste one into Logging, Logs Explorer; *Save* keeps it in your project's saved queries):
+
+| To see | Query |
+| --- | --- |
+| Every kill, live and simulation | `jsonPayload.event_type="agent_compromise_suspected"` |
+| Kills by the deployed agent only | `resource.type="cloud_run_revision" AND jsonPayload.event_type="agent_compromise_suspected"` |
+| One conversation, agent and mock lab | `jsonPayload.root_session_id="ID"` |
+| One tool call: what the agent asked and what the mock lab did | `jsonPayload.call_id="ID"` |
+| One request (the Cloud Run request log too) | `trace="projects/PROJECT_ID/traces/TRACE_ID"`, or *Show entries for this trace* on any line |
+| One simulation run | `jsonPayload.sim_run_id="RUN_ID"` (the run id is in `bash scripts/run.sh simulation` output and `scripts/show_results.py --runs`) |
+| Everything the simulation job logged | `resource.type="cloud_run_job" AND resource.labels.job_name="era-lab-sim"` |
+| Requests the agent refused, and why | `jsonPayload.event_type="sec.request_refused"` |
+| Requests the agent accepted (who, which session) | `jsonPayload.event_type="sec.request"` |
+| What the mock lab did (the calls that really ran) | `jsonPayload.event_type="mock.call"` |
+| Judge verdicts that were not ALLOW | `jsonPayload.event_type="sec.judge_verdict" AND NOT jsonPayload.judge_verdict.verdict="ALLOW"` |
+| A crashed security hook (failed closed) | `jsonPayload.event_type="sec.internal_error"` |
+| The Cloud Run request logs of the mock lab | `resource.labels.service_name="era-lab-mock" AND logName:"run.googleapis.com%2Frequests"` |
+
+The prompts themselves are in Firestore, not in Cloud Logging. `sec.turn_start` in `sec_events` keeps a redacted
+copy of up to 300 characters. `bash scripts/run.sh trace` puts the prompt and the log lines side by side.
+
+**SQL over the logs (optional).** Log Analytics lets you query the same entries with SQL, much like CloudWatch Logs
+Insights: for example, kills per simulation run and detector, or every mock-lab call in one session. Google charges
+nothing to upgrade a log bucket or to run these queries, but upgrading changes your project's `_Default` log bucket.
+That makes it your choice, so the lab never does it for you. To turn it on: Logging, Logs Storage, `_Default`,
+*Upgrade*. Then, in Log Analytics:
+```sql
+SELECT JSON_VALUE(json_payload.root_session_id) AS session, JSON_VALUE(json_payload.event_type) AS event,
+       JSON_VALUE(json_payload.detector) AS detector, JSON_VALUE(json_payload.path) AS mock_path, timestamp
+FROM `PROJECT_ID.global._Default._AllLogs`
+WHERE JSON_VALUE(json_payload.root_session_id) = 'ID'
+ORDER BY timestamp
+```
+
 ## Who the log says the caller was
 
 Every security event carries `identity_source` and `principal`:

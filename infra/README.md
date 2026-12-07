@@ -49,7 +49,7 @@ never manages (a project, folder, organization or secret). Then it asks you to t
 up to 5 times, and prints the "what remains" report (`scripts/cleanup_lab.py`, which finds the lab by label and name).
 
 - **Removed:** the three Cloud Run resources, Firestore and all `sec_*` data, the five service accounts and every grant, the
-  Artifact Registry repo and its images, the build-source bucket (`force_destroy`), the log metric, the alert policy and its
+  Artifact Registry repo and its images, the build-source bucket (`force_destroy`), the two log metrics and the dashboard, the alert policy and its
   channel, the optional budget.
 - **Stays, by design:** enabled APIs (free; other workloads may use them). The lab uses no API key and no secret.
 - **Logs:** the lab creates no log bucket and no sink. Entries go to the project's `_Default` bucket (30 days by default,
@@ -141,6 +141,7 @@ Verify the live state (lists every grant; exits 1 on a violation): `python scrip
 | `mock_lab.tf` | `era-lab-mock-sa`, `era-lab-mock` (512 MiB, 0–1 instances), its invoker grants |
 | `simulation.tf` | `era-lab-sim` job; the optional on-apply trigger and Cloud Scheduler job |
 | `alerting.tf` | log-based metric `agent_compromise_suspected`; email channel and alert policy when `alert_email` is set |
+| `dashboard.tf` | the Cloud Monitoring dashboard `era-lab runtime security` (kills, blocks and refusals, judge verdicts, mock-lab calls, a live log panel) and its log-based metric `era-lab-security-events` |
 | `budget.tf` | the optional budget alert (`billing_account` set) |
 | `naming.tf` | **The naming convention and labels**, one place: every resource name and the shared labels |
 | `versions.tf` | Terraform and provider versions, the provider's `default_labels`, and the local backend (state in `~/.era-lab/state`) |

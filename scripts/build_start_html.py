@@ -605,6 +605,7 @@ def _console_links() -> str:
         ("Alert policies (only if alert_email is set)", "https://console.cloud.google.com/monitoring/alerting?project={P}"),
         ("Cloud Run services (era-lab-agent, era-lab-mock)", "https://console.cloud.google.com/run?project={P}"),
         ("The simulation job and its executions", "https://console.cloud.google.com/run/jobs?project={P}"),
+        ("The lab's dashboard (era-lab runtime security)", "https://console.cloud.google.com/monitoring/dashboards?project={P}"),
         ("Vertex AI model usage", "https://console.cloud.google.com/vertex-ai/dashboard?project={P}"),
         ("Billing reports", "https://console.cloud.google.com/billing/reports?project={P}"),
     ]
@@ -755,6 +756,7 @@ def render() -> str:
         "REVIEW": md_to_html((LAB / "docs/ANALYST_REVIEW.md").read_text(encoding="utf-8")),
         "LANDS": md_to_html(md_section(LAB / "docs/LOGGING_AND_STATE.md", "What lands where"), base_level=3),
         "TRACE": md_to_html(md_section(LAB / "docs/LOGGING_AND_STATE.md", "Follow one request end to end"), base_level=3),
+        "QUERIES": md_to_html(md_section(LAB / "docs/LOGGING_AND_STATE.md", "Dashboard and Logs Explorer queries"), base_level=3),
         "EXTENDING": md_to_html((LAB / "docs/EXTENDING.md").read_text(encoding="utf-8")),
         "LABMAP": md_to_html((LAB / "docs/LAB_MAP.md").read_text(encoding="utf-8"), base_level=2),
         "API_ROWS": _api_rows(d["apis"]), "N_APIS": str(sum(1 for a in d["apis"] if a.get("when", "always") == "always")), "COST_ROWS": _cost_rows(d), "PRICES": _price_line(d),

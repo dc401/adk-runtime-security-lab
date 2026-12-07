@@ -28,6 +28,7 @@ NO_LABELS = {                           # found by name (era-...) instead
     "google_project_iam_member", "google_service_account_iam_member", "google_cloud_run_v2_service_iam_member",
     "google_cloud_run_v2_job_iam_member", "google_artifact_registry_repository_iam_member",
     "google_storage_bucket_iam_member", "google_logging_metric", "google_cloud_scheduler_job", "google_billing_budget",
+    "google_monitoring_dashboard",   # its labels live in the dashboard JSON; found by its era- display name
 }
 
 

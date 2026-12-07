@@ -33,6 +33,7 @@ RESOURCE_API = {
     "google_storage_bucket_iam_member": "storage.googleapis.com",
     "google_logging_metric": "logging.googleapis.com",
     "google_monitoring_alert_policy": "monitoring.googleapis.com",
+    "google_monitoring_dashboard": "monitoring.googleapis.com",
     "google_monitoring_notification_channel": "monitoring.googleapis.com",
     "google_cloud_scheduler_job": "cloudscheduler.googleapis.com",
     "google_billing_budget": "billingbudgets.googleapis.com",

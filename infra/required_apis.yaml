@@ -48,8 +48,8 @@ apis:
     why: Cloud Run logs and the kill-switch log metric (observability)
     used_by: [terraform google_logging_metric, show_results]
   - service: monitoring.googleapis.com
-    why: the optional alert policy on the kill-switch metric (observability)
-    used_by: [terraform google_monitoring_alert_policy]
+    why: the lab's dashboard and the optional alert policy on the kill-switch metric (observability)
+    used_by: [terraform google_monitoring_dashboard, google_monitoring_alert_policy]
   - service: cloudscheduler.googleapis.com
     why: the optional schedule for the simulation job
     used_by: [terraform google_cloud_scheduler_job]

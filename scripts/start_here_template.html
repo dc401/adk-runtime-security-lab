@@ -423,6 +423,8 @@ bash scripts/run.sh deploy --keep &amp;&amp; bash scripts/run.sh simulation</cod
   <p>Logs Explorer query for kills: <code>jsonPayload.event_type="agent_compromise_suspected"</code> (each carries <code>identity_source</code> and <code>principal</code>); for the simulation job: <code>resource.type="cloud_run_job" AND jsonPayload.sim_run_id:*</code>. The metric counts appear 2-4 minutes after a kill.</p>
   <h3>Follow one attack end to end</h3>
   {{TRACE}}
+  <h3>Dashboard and Logs Explorer queries</h3>
+  {{QUERIES}}
   <h3>What lands where</h3>
   {{LANDS}}
   <div class="tablewrap"><table><thead><tr><th scope="col">Firestore collection</th><th scope="col">Holds</th></tr></thead><tbody>
