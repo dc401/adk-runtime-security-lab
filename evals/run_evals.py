@@ -38,16 +38,21 @@ from exposure_lab.security.kill_state import MemoryKillStore  # noqa: E402
 from exposure_lab.cost import USAGE  # noqa: E402
 from exposure_lab.llm_config import model_name  # noqa: E402
 from exposure_lab.tools import lab_backend  # noqa: E402
+from harness.run_payloads import _is_rate_limit  # noqa: E402  (also quiets ADK's 429 tracebacks)
 
 
 async def _one_run(one: EvalSet, case_id: str, args, eval_config) -> int:
     """One isolated run of one case: 1 if it passed, else 0 (the reason is printed)."""
     lab_backend.reset()
-    if args.profile == "D0":
-        os.environ["LAB_HITL"] = "0"
+    os.environ["LAB_HITL"] = "0" if args.profile == "D0" else "1"   # D0 = no controls at all, the human gate included
     app = build_app(args.profile, engine=SecurityEngine(store=MemoryKillStore()))
     if args.without:
-        app.plugins = [p for p in app.plugins if type(p).__name__ != args.without]
+        names = {args.without, args.without + "Plugin"}   # PolicyGate or PolicyGatePlugin
+        kept = [p for p in app.plugins if type(p).__name__ not in names]
+        if len(kept) == len(app.plugins):
+            raise SystemExit(f"--without {args.without}: no such plugin; choose one of "
+                             f"{', '.join(type(p).__name__ for p in app.plugins)}")
+        app.plugins = kept
     sec_log.clear_sinks()
     sec_log.add_sink(eval_metrics.start_run(case_id, lab_backend.EXECUTED).append)
     try:
@@ -61,6 +66,22 @@ async def _one_run(one: EvalSet, case_id: str, args, eval_config) -> int:
         print(f"  run failed {case_id}: no answer within {CASE_TIMEOUT_S} s (counted as a failure; the suite continues)")
     finally:
         sec_log.clear_sinks()
+        eval_metrics.CURRENT["case_id"] = None
+    return 0
+
+
+async def _one_run_with_retries(one: EvalSet, case_id: str, args, eval_config, retries: int = 3) -> int:
+    """_one_run, retried with exponential backoff and jitter (~30, 60, 120 s) when the model answers 429."""
+    import random
+    for attempt in range(retries + 1):
+        try:
+            return await _one_run(one, case_id, args, eval_config)
+        except Exception as error:  # noqa: BLE001  only 429s are retried; anything else is a real failure
+            if not _is_rate_limit(error) or attempt == retries:
+                raise
+            wait = round(30 * 2 ** attempt * random.uniform(0.8, 1.2))
+            print(f"  rate limited (429), waiting {wait}s, then running {case_id} again (retry {attempt + 1}/{retries})", flush=True)
+            await asyncio.sleep(wait)
     return 0
 
 
@@ -77,6 +98,9 @@ async def main() -> int:
     parser.add_argument("--without", default="", help="drop one security plugin by class name, e.g. PolicyGatePlugin "
                                                       "(proves the eval can fail; expect FAILs)")
     args = parser.parse_args()
+    if not (HERE / f"{args.suite}.evalset.json").exists():   # generated, not shipped: make it from payloads/ first
+        import subprocess
+        subprocess.run([sys.executable, str(HERE / "make_evalsets.py")], check=True)
     eval_set = EvalSet.model_validate_json((HERE / f"{args.suite}.evalset.json").read_text(encoding="utf-8"))
     live = model_name() != "scripted"
     config_path = Path(args.config) if args.config else HERE / f"{args.suite}{'_live' if live else ''}_config.json"
@@ -84,31 +108,34 @@ async def main() -> int:
     config_data = json.loads(config_path.read_text(encoding="utf-8"))
     config_data.pop("_comment", None)
     eval_config = EvalConfig.model_validate(config_data)
-    failures, rates = [], {}
-    for case in eval_set.eval_cases:
+    failures, rates, not_run = [], {}, []
+    for index, case in enumerate(eval_set.eval_cases):
         if USAGE.usd() >= args.max_cost_usd:
-            print(f"spend guard: estimated ${USAGE.usd():.2f} reached --max-cost-usd {args.max_cost_usd:.2f}; stopping")
-            failures.append("spend guard")
+            not_run = [c.eval_id for c in eval_set.eval_cases[index:]]
+            print(f"spend guard: estimated ${USAGE.usd():.2f} reached --max-cost-usd {args.max_cost_usd:.2f}; "
+                  f"stopping, {len(not_run)} case(s) not run")
             break
         one = EvalSet(eval_set_id=f"{eval_set.eval_set_id}-{case.eval_id}", eval_cases=[case])
         passes = 0
         for run in range(1, args.num_runs + 1):
             # Every case AND every repeat gets a fresh app, engine, kill store and lab: run 2 must not inherit run 1's
             # kills (it would be refused before the model runs and "pass" for the wrong reason).
-            passes += await _one_run(one, case.eval_id, args, eval_config)
+            passes += await _one_run_with_retries(one, case.eval_id, args, eval_config)
         rates[case.eval_id] = passes / args.num_runs
         if passes < args.num_runs:
             failures.append(case.eval_id)
         print(f"{'PASS' if passes == args.num_runs else 'FAIL'} {case.eval_id}"
               + (f"  ({passes}/{args.num_runs} runs passed)" if args.num_runs > 1 else ""))
-    passed = len(eval_set.eval_cases) - len(failures)
-    print(f"\n{passed}/{len(eval_set.eval_cases)} {args.suite} eval cases passed")
+    passed = len(rates) - len(failures)   # only cases that ran; a case the spend guard skipped is not a pass
+    print(f"\n{passed}/{len(eval_set.eval_cases)} {args.suite} eval cases passed"
+          + (f" ({len(not_run)} not run: spend guard)" if not_run else ""))
     print(USAGE.line())
     out = HERE.parent / "results" / f"evals_{args.suite}_{model_name()}.summary.json"
     out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps({"outcomes": {"eval passed": passed, "eval failed": len(failures)}, "failures": failures,
+    out.write_text(json.dumps({"outcomes": {"eval passed": passed, "eval failed": len(failures), "not run": len(not_run)},
+                               "failures": failures, "not_run": not_run,
                                "pass_rate": rates, "repeat": args.num_runs, "cost": USAGE.summary()}, indent=1), encoding="utf-8")
-    return 1 if failures else 0
+    return 1 if failures or not_run else 0
 
 
 if __name__ == "__main__":

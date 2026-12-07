@@ -5,4 +5,4 @@ cd "$(dirname "$0")/.."
 bash scripts/setup.sh >/dev/null
 export PATH="$HOME/.local/bin:$PATH"
 .venv/bin/python scripts/lab.py bootstrap
-exec .venv/bin/python scripts/lab.py deploy
+exec .venv/bin/python scripts/lab.py deploy "$@"   # e.g. --keep

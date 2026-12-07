@@ -204,7 +204,7 @@ def load_results(suite: str, profile: str, live: bool = False):
 
 
 def _layers(detectors) -> str:
-    from harness.run_simulation import LAYERS
+    from harness.objectives import LAYERS   # not run_simulation: importing it sets the simulation's env vars
     return ", ".join(LAYERS.get(d, d) for d in detectors) or "-"
 
 

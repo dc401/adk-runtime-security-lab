@@ -293,6 +293,7 @@ def main(argv=None, run=gcloud, ask=input, sleep=time.sleep, out=print) -> int:
     ap.add_argument("--yes", metavar="PROJECT_ID", default="", help="skip the prompt; must equal the project id")
     ap.add_argument("--reset-local-state", action="store_true", help="back up and remove local Terraform state and locks")
     ap.add_argument("--purge-logs", action="store_true", help="also delete log names only the lab wrote to (with --execute)")
+    ap.add_argument("--logs-only", action="store_true", help="with --purge-logs --execute: delete only the log names, no resources")
     args = ap.parse_args(argv)
     project = args.project or (run("config", "get-value", "project")[1].strip().splitlines() or [""])[-1]
     if not project:
@@ -303,7 +304,7 @@ def main(argv=None, run=gcloud, ask=input, sleep=time.sleep, out=print) -> int:
     for r in mine:
         out(f"  {r['kind']}: {r['name']}   [{r['why']}]")
     out(f"  skipped (not the lab's): {len(others)} other resources of the same types")
-    if args.execute and mine:
+    if args.execute and mine and not args.logs_only:
         confirmed = args.yes or ask(f"Type the project id ({project}) to delete these {len(mine)} resources: ").strip()
         if confirmed != project:
             out("  not confirmed: nothing deleted")

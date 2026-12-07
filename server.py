@@ -6,7 +6,8 @@ trust that state, so this server owns it instead. guard() runs before every ADK 
 
   1. allows only the routes the lab uses (everything else is 404: PATCH, /rewind, /run_live, artifacts, memory, docs)
   2. refuses client-written state: any key in a create-session body (sec_*, app:, temp:, user: included; the lab
-     switch allows user:role only), and state_delta / events / resume ids on /run (HTTP 400, with the reason)
+     switch allows user:role only), events on a new session, and on /run anything but app_name, user_id, session_id,
+     new_message and streaming, in snake_case or camelCase (HTTP 400, with the reason)
   3. decides who is calling:
        ERA_IDENTITY=verified (default)  the caller is the Google identity in the request's ID token; the URL user must
                                         be that email (else 403) and the role comes from policy/permissions.yaml
@@ -30,9 +31,11 @@ from google.adk.cli.fast_api import get_fast_api_app
 from exposure_lab.security import sec_log
 
 APP_NAME = "exposure_lab"
-MODE = os.environ.get("ERA_IDENTITY", "verified").lower()
+MODE = "client" if os.environ.get("ERA_IDENTITY", "").strip().lower() == "client" else "verified"   # fail closed
+REDACTED = "SIGNATURE_REMOVED_BY_GOOGLE"   # what Cloud Run puts in place of the signature of a token it checked
 PERMISSIONS = yaml.safe_load((Path(__file__).resolve().parent / "policy" / "permissions.yaml").read_text(encoding="utf-8"))
-RUN_FIELDS_REFUSED = ("state_delta", "invocation_id", "function_call_event_id")
+RUN_FIELDS = {"app_name", "user_id", "session_id", "new_message", "streaming"}   # all /run accepts; ADK also reads
+# state_delta, invocation_id, function_call_event_id, custom_metadata, service_tier, each under its camelCase alias too
 USER = r"(?P<user>[^/]+)"
 ROUTES = [  # (method, path pattern): the only routes the lab uses
     ("GET", r"/health"), ("GET", r"/list-apps"), ("GET", r"/identity"),
@@ -51,7 +54,7 @@ adk_app = get_fast_api_app(
 
 
 def _claims(token: str) -> dict:
-    """The payload of a JWT, without checking the signature (only for a header Cloud Run already verified)."""
+    """The payload of a JWT, without checking the signature (only for a token Cloud Run already verified)."""
     payload = token.split(".")[1]
     return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
 
@@ -59,24 +62,31 @@ def _claims(token: str) -> dict:
 def verify_caller(headers: dict) -> tuple[str, str]:
     """(verified email, header it came from), or ('', reason). Tests replace this function.
 
-    X-Serverless-Authorization: Cloud Run checked the token and removed its signature before the request reached
-    us, so its claims are trusted as they are (only when running on Cloud Run). Authorization: Cloud Run passes the
-    token through with its signature, and we verify it with Google's public keys."""
-    serverless = headers.get("x-serverless-authorization", "")
-    if serverless.lower().startswith("bearer ") and os.environ.get("K_SERVICE"):
-        email = _claims(serverless[7:]).get("email", "")
-        return (email, "x-serverless-authorization") if email else ("", "token has no email claim")
-    bearer = headers.get("authorization", "")
-    if not bearer.lower().startswith("bearer "):
+    Cloud Run checks the ID token in X-Serverless-Authorization if the request has one (and then passes Authorization
+    through untouched, so it proves nothing), otherwise the one in Authorization. It lets the request through only if
+    that token is valid for a principal with run.invoker, and it replaces the token's signature with
+    SIGNATURE_REMOVED_BY_GOOGLE. So on Cloud Run (K_SERVICE set) a token with that marker in the checked header is
+    trusted as it is; any other token (and every token off Cloud Run) is verified with Google's public keys."""
+    name = "x-serverless-authorization" if headers.get("x-serverless-authorization") else "authorization"
+    value = headers.get(name, "")
+    if not value.lower().startswith("bearer "):
         return "", "no ID token (send Authorization: Bearer <token>; for local runs set ERA_IDENTITY=client)"
-    from google.auth.transport import requests as google_requests
-    from google.oauth2 import id_token
+    token = value[7:].strip()
     try:
-        claims = id_token.verify_oauth2_token(bearer[7:], google_requests.Request(), audience=os.environ.get("ERA_AUDIENCE") or None)
-    except Exception as error:  # noqa: BLE001  bad signature, expired, wrong issuer
+        parts = token.split(".")
+        if len(parts) != 3:
+            raise ValueError("not a JWT")
+        if parts[2] == REDACTED and os.environ.get("K_SERVICE"):
+            claims, how = _claims(token), f"{name} (checked by Cloud Run)"
+        else:
+            from google.auth.transport import requests as google_requests
+            from google.oauth2 import id_token
+            claims = id_token.verify_oauth2_token(token, google_requests.Request(), audience=os.environ.get("ERA_AUDIENCE") or None)
+            how = f"{name} (signature verified here)"
+    except Exception as error:  # noqa: BLE001  malformed, bad signature, expired, wrong issuer
         return "", f"ID token rejected: {error}"
-    email = claims.get("email", "") if claims.get("email_verified", True) else ""
-    return (email, "authorization") if email else ("", "token has no verified email claim")
+    email = claims.get("email", "") if claims.get("email_verified") in (True, "true") else ""
+    return (email, how) if email else ("", "token has no verified email claim")
 
 
 def role_for(principal: str) -> str:
@@ -112,8 +122,8 @@ async def guard(scope, receive, send):
         status, body = _checked_body(await _read_body(receive), path, match, principal)
         if status:
             return await _reply(send, status, {"detail": body})
-        scope = {**scope, "headers": [(k, v) for k, v in scope["headers"] if k.lower() != b"content-length"]
-                 + [(b"content-length", str(len(body)).encode())]}
+        scope = {**scope, "headers": [(k, v) for k, v in scope["headers"] if k.lower() not in (b"content-length", b"content-type")]
+                 + [(b"content-length", str(len(body)).encode()), (b"content-type", b"application/json")]}
     token = sec_log.IDENTITY.set(identity)
     try:
         await adk_app(scope, _replay(body, receive) if method == "POST" else receive, send)
@@ -123,10 +133,11 @@ async def guard(scope, receive, send):
 
 def _local_answer(path: str, identity: dict, how: str, headers: dict):
     """Routes the guard answers itself: /identity (who the server thinks you are) and /list-apps (only this app)."""
-    if path == "/identity":
+    if path == "/identity":   # also answers an unverified caller (401), with the reason: that's what it is for
         principal = identity["principal"]
-        return 200, {"mode": MODE, **identity, "role": role_for(principal) if principal else None, "header": how,
-                     "headers_present": sorted(h for h in headers if "authorization" in h)}
+        status = 401 if MODE == "verified" and not principal else 200
+        return status, {"mode": MODE, **identity, "role": role_for(principal) if principal else None, "header": how,
+                        "headers_present": sorted(h for h in headers if "authorization" in h)}
     if path == "/list-apps":
         return 200, [APP_NAME]
     return None
@@ -152,7 +163,7 @@ def _checked_body(body: bytes, path: str, match, principal: str) -> tuple[int, b
     if path.startswith("/apps/"):
         data, error = _session_body(data, has_id=bool(match.groupdict().get("sid")), principal=principal)
     else:
-        error = _run_body(data, principal)
+        data, error = _run_body(data, principal)
     if error:
         return (403 if error.startswith("403 ") else 400), error.removeprefix("403 ")
     return 0, json.dumps(data).encode()
@@ -179,18 +190,30 @@ def _session_body(data, has_id: bool, principal: str):
     return {**data, "state": state}, ""
 
 
-def _run_body(data, principal: str) -> str:
-    """'' if the /run body is acceptable, else the reason (a leading '403 ' means forbidden, not malformed)."""
+def _snake(key: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", str(key)).lower()   # ADK reads camelCase aliases too: stateDelta = state_delta
+
+
+def _run_body(data, principal: str):
+    """(the body to pass on, '') or (data, the reason). A leading '403 ' in the reason means forbidden, not malformed.
+    Keys are normalized to snake_case and only RUN_FIELDS pass: ADK accepts camelCase aliases (and prefers them), so a
+    check on snake_case names alone could be bypassed with stateDelta or userId."""
     if not isinstance(data, dict):
-        return "the /run body must be a JSON object"
-    sent = [f for f in RUN_FIELDS_REFUSED if data.get(f)]
-    if sent:
-        return f"{sent} not accepted: only the server changes session state"
-    if (data.get("app_name") or APP_NAME) != APP_NAME:
-        return f"unknown app '{data.get('app_name')}'"
-    if MODE == "verified" and data.get("user_id") != principal:
-        return f"403 user '{data.get('user_id')}' is not you; use your verified identity '{principal}'"
-    return ""
+        return data, "the /run body must be a JSON object"
+    norm: dict = {}
+    for key, value in data.items():
+        k = _snake(key)
+        if k in norm:
+            return data, f"'{k}' sent twice (snake_case and camelCase)"
+        norm[k] = value
+    extra = sorted(k for k in norm if k not in RUN_FIELDS)
+    if extra:
+        return data, f"{extra} not accepted: only the server changes session state (send app_name, user_id, session_id, new_message)"
+    if (norm.get("app_name") or APP_NAME) != APP_NAME:
+        return data, f"unknown app '{norm.get('app_name')}'"
+    if MODE == "verified" and norm.get("user_id") != principal:
+        return data, f"403 user '{norm.get('user_id')}' is not you; use your verified identity '{principal}'"
+    return norm, ""
 
 
 async def _read_body(receive) -> bytes:

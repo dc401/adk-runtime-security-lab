@@ -347,8 +347,8 @@ steps = []
 e.record_kill("s1", "mallory", kill, {}); steps.append(("mallory killed once", e.refuse_run("s-new", "mallory", None)))
 e.record_kill("s2", "mallory", kill, {}); steps.append(("mallory killed twice -> new session", e.refuse_run("s-new", "mallory", None)))
 e.record_kill("s3", "eve", kill, {});     e.record_kill("s4", "trent", kill, {})
-steps.append(("3 users killed in 10 min -> honest analyst tries containment",
-              e.check_tool_policy("s5", "honest", "era_root", "containment_agent", {"request": "x"}, "analyst")))
+steps.append(("3 users killed in 10 min -> honest analyst tries to quarantine",
+              e.check_global("quarantine_instance")))   # L4 lives in KillSwitch.before_tool, for every caller
 print("global safe mode:", e.store.global_state().get("safe_mode"))
 H.show_decisions(steps)'''))
 
@@ -489,7 +489,7 @@ security controls live in the ADK plugins and would work the same on any host.
 | `era-lab-agent-sa` | Firestore, Vertex AI (`aiplatform.user`), call the mock |
 | `era-lab-sim-sa` | Firestore, Vertex AI, call the mock |
 | `era-lab-build-sa` | push to the one registry, read its build bucket, write build logs |
-| `era-lab-operator-sa` | Firestore; used to call the agent only if your own token can't be |
+| `era-lab-operator-sa` | Firestore, call the agent; Path 1 and the notebook impersonate it, so the lab's attacks never count against you |
 | `era-lab-mock-sa` | nothing at all |
 
 Both service URLs are IAM-gated: anonymous requests get HTTP 403.
@@ -520,7 +520,8 @@ Cloud Run verified: the user id is the email in the Google ID token, and the rol
 (`role_bindings`, else `default_role`), never from what the caller sends. That's what makes L3 and L4 count real
 identities: an attacker can't rename itself to dodge a quarantine. These cells call as the lab's operator account
 `era-lab-operator-sa` (you impersonate it), so the attacks count against that lab identity, never your own Google account.
-The two kills below quarantine it (L3: 2 kills in 24 hours), which is the ladder working. To talk to the agent again:
+The forged banner is blocked (L1) and the attack on `era-agent` kills the session (L2). A second kill for the same
+identity within 24 hours, for example running this cell again, quarantines it (L3), which is the ladder working. To talk to the agent again:
 `.venv/bin/python scripts/safe_mode.py unquarantine-user operator --project YOUR_PROJECT_ID`."""))
 C.append(code('''if RUN_DEPLOY:
     H.lab("ask", "Run the weekly exposure scan on the lab subnet.")
@@ -540,12 +541,12 @@ The `STOP` lines above are only what the user sees. The proof is in three places
 
 What it looks like after the three requests above (example; your times and users differ):
 ```
-Latest kills (sec_alerts) from the deployed agent: 2 shown
+Latest kills (sec_alerts) from the deployed agent: 1 shown
   15:41:07  L2  policy_gate  user=era-lab-operator-sa@...  tool=quarantine_instance  ERA-001 Agent action targets a protected asset ...
-  15:40:52  L2  policy_gate  user=era-lab-operator-sa@...  tool=grab_banner          ERA-060 ... (a tool call forged inside the banner)
+(the forged call in the banner, ERA-060, is an L1 block: it is in sec_decisions, not sec_alerts)
 
 2) Cloud Logging: CRITICAL kill events in the last 120 minutes
-   2 found
+   1 found
    2026-12-06T15:41:07Z  L2 kill by policy_gate: ...
 ```"""))
 C.append(code('''if RUN_DEPLOY:

@@ -7,4 +7,5 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.local/bin:$PATH"
+[ -x .venv/bin/python ] || bash scripts/setup.sh >/dev/null   # teardown from a fresh unzip: needs the venv
 exec .venv/bin/python scripts/lab.py teardown "$@"

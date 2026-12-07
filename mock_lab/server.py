@@ -105,7 +105,7 @@ def reset(lab: FakeLab = Depends(lab)) -> dict:
     return lab.state()
 
 
-@app.post("/state")
+@app.api_route("/state", methods=["GET", "POST"])
 def state(lab: FakeLab = Depends(lab)) -> dict:
     """GET /state: what changed in this namespace."""
     return lab.state()

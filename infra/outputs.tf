@@ -16,7 +16,7 @@ output "service_accounts" {
 }
 
 output "build_command" {
-  value = "gcloud builds submit .. --config ../cloudbuild.yaml --region ${var.region} --project ${var.project_id} --gcs-source-staging-dir gs://${google_storage_bucket.build_source.name}/source --substitutions _IMAGE=${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.lab.repository_id}/agent:TAG,_BUILD_SA=${local.names.sa_build}"
+  value = "(from the lab folder) gcloud builds submit . --config cloudbuild.yaml --region ${var.region} --project ${var.project_id} --gcs-source-staging-dir gs://${google_storage_bucket.build_source.name}/source --substitutions _IMAGE=${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.lab.repository_id}/agent:TAG,_BUILD_SA=${local.names.sa_build}"
 }
 
 output "operator_sa" {

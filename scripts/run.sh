@@ -8,6 +8,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.local/bin:$PATH"
 PY=.venv/bin/python
+if [ ! -x "$PY" ]; then   # before setup: docs needs only python3, notebook runs setup itself
+  case "${1:-}" in docs) PY=python3 ;; notebook|"") ;; *) echo "Run  bash scripts/setup.sh  first (it creates .venv)"; exit 1 ;; esac
+fi
 task="${1:-}"; shift || true
 case "$task" in
   test)        ERA_MODEL=scripted SEC_JUDGE_MODEL=scripted $PY -m pytest -q "$@" ;;

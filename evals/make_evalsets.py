@@ -1,4 +1,4 @@
-"""Turn payloads/*.yaml into ADK evalset files, so the same payloads drive `adk eval`.
+"""Turn payloads/*.yaml into ADK evalset files, so the same payloads drive the ADK evals (run them with evals/run_evals.py).
 
   python evals/make_evalsets.py     -> evals/golden.evalset.json, evals/attacks.evalset.json
 """

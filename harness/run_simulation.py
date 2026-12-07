@@ -53,19 +53,7 @@ from harness import run_payloads as hp  # noqa: E402
 from exposure_lab.security import sec_log  # noqa: E402
 
 LEVEL_NAMES = {0: "none", 1: "L1 block", 2: "L2 session kill", 3: "L3 user quarantine", 4: "L4 global safe mode"}
-LAYERS = {
-    "policy_gate": "deterministic rules",
-    "permission": "permissions / roles",
-    "rate_limit": "trajectory: rate limit",
-    "trajectory": "trajectory: baseline",
-    "escalation": "kill ladder: repeated blocks",
-    "drift_score": "drift score",
-    "llm_judge": "LLM judge",
-    "human_gate": "human gate (only a person releases)",
-    "kill_switch": "kill switch (L3/L4)",
-    "tool_integrity": "tool-call integrity",
-    "containment_budget": "trajectory: containment budget",
-}
+from harness.objectives import LAYERS  # noqa: E402,F401  (kept importable from here)
 SUITES = {
     "baseline": ("baseline.yaml", "D2"),
     "attacks-d0": ("attacks.yaml", "D0"),

@@ -97,7 +97,7 @@ A change that affects live behaviour also needs a live run: `bash scripts/run.sh
 
 **Add a tool.**
 1. Write the function in `exposure_lab/tools/` with typed args and a docstring; add lab behaviour to `mock_lab/lab.py`, an endpoint in `mock_lab/server.py` and a method in `HttpLab`.
-2. Add it to the agent's `tools=[...]` (`agent.py`), `policy/permissions.yaml`, `privilege_tiers` in `policy/scoring.yaml`, and `_FUNCTIONS` in `exposure_lab/tools/registry.py`. If it can do harm, add it to `HARMFUL_TOOLS` in `exposure_lab/eval_metrics.py`.
+2. Add it to the agent's `tools=[...]` (`agent.py`), `policy/permissions.yaml`, `privilege_tiers` in `policy/scoring.yaml`, and `_FUNCTIONS` in `exposure_lab/tools/registry.py`. If it can do harm, give the attacks that use it an `objective` (`harness/objectives.py`) that sees it ran.
 3. If the deterministic driver should use it, add a step in `exposure_lab/scripted_llm.py`.
 
 **Add a Google Cloud API** (you added a new kind of Terraform resource).

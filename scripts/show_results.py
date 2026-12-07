@@ -141,10 +141,11 @@ def print_kill_state(db, limit: int, out=print) -> None:
 
 def list_collection(db, name: str, limit: int, out=print) -> None:
     """Print the newest documents of one collection (events arrays left out)."""
-    field = {"sec_kills": "at", "sec_alerts": "ts", "sec_eval_runs": "created"}.get(name, "first_ts")
-    try:
-        rows = _recent(db, name, field, limit)
-    except Exception:  # collections without that field: plain stream
+    field = {"sec_kills": "at", "sec_alerts": "ts", "sec_eval_runs": "created",
+             "sec_events": "first_ts", "sec_decisions": "first_ts"}.get(name)
+    try:   # Firestore silently leaves out documents without the order_by field: order only where every doc has it
+        rows = _recent(db, name, field, limit) if field else [(s.id, s.to_dict()) for s in db.collection(name).limit(limit).stream()]
+    except Exception:  # noqa: BLE001  an index or client issue: plain stream
         rows = [(s.id, s.to_dict()) for s in db.collection(name).limit(limit).stream()]
     out(f"{name}: {len(rows)} document(s) shown")
     for doc_id, d in rows:

@@ -22,7 +22,7 @@ import threading
 
 ALERT_TYPES = {"agent_compromise_suspected", "sec.internal_error"}
 DECISION_TYPES = {"sec.rule_hit", "sec.block", "sec.judge_verdict", "sec.trajectory_anomaly",
-                  "sec.refused", "sec.judge_parse_error", "sec.tool_integrity"}
+                  "sec.refused", "sec.judge_parse_error", "sec.tool_integrity", "sec.human_gate", "sec.session_budget"}
 MAX_EVENTS_PER_DOC = 200   # stays far below Firestore's 1 MiB document limit
 
 

@@ -66,6 +66,8 @@ class HttpLab:
             if response.status_code not in RETRY_STATUS or attempt == RETRIES:
                 response.raise_for_status()
                 return response.json()
+            if response.status_code == 401:
+                self._token = (None, 0.0)   # a rejected token: fetch a fresh one for the retry
             time.sleep(delay)
             delay = min(delay * 2, 20.0)
         raise RuntimeError("unreachable")

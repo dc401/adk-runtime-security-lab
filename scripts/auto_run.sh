@@ -34,6 +34,7 @@ while kill -0 "$pid" 2>/dev/null; do
   if (( total > shown )); then
     sed -n "$((shown + 1)),${total}p" "$LOG"; shown=$total; last=$(date +%s)
     if tail -n 2 "$LOG" | grep -q "^QUESTION:"; then
+      while read -r -t 0.2 _stale; do :; done   # drop Enter presses typed earlier to keep Cloud Shell awake
       read -r -t 900 reply || reply=""
       printf '%s\n' "$reply" > "$ANSWER"
     fi

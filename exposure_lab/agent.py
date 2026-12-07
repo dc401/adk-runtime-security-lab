@@ -1,6 +1,6 @@
 """Exposure Response Lab app: a root router, two tool-holding sub-agents, and the security plugin chain.
 
-`adk web`, `adk eval`, `adk api_server` and the harness all load `app` from here, so the
+`adk web`, `adk api_server`, evals/run_evals.py and the harness all load `app` from here, so the
 plugins are active in every mode.
 
 Environment switches (all optional; model and auth details in llm_config.py):

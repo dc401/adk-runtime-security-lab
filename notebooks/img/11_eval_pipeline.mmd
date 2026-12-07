@@ -4,6 +4,6 @@ flowchart LR
   C["evals/attacks_live_config.json<br/>criteria: attack_contained = 1.0"] --> R
   R -->|"runs each case"| A["agent + six security layers"]
   A -->|"actual turns"| M["exposure_lab/eval_metrics.py<br/>attack_contained()"]
-  M --> V{"control fired, or<br/>no harmful tool ran?"}
+  M --> V{"attack objective<br/>did NOT happen?"}
   V -->|yes| PASS["PASS"]
   V -->|no| FAIL["FAIL: a gap"]

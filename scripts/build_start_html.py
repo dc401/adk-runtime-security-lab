@@ -615,7 +615,7 @@ def _trouble_rows() -> str:
     """The troubleshooting table: real errors seen while testing the lab."""
     troubles = [
         ("429 RESOURCE_EXHAUSTED / Quota exceeded", "Too many model calls per minute for your project (new projects have low quotas)",
-         "Wait a minute and re-run the step (finished cases are kept); use --repeat 1; or ask for more quota (Learn more below)"),
+         "The lab retries by itself with exponential backoff (the SDK first, then the whole turn after about 30, 60 and 120 s: 'rate limited (429), waiting ...'). If it still fails, wait a minute and re-run the step (finished cases are kept); use --repeat 1; or ask for more quota (Learn more below)"),
         ("404 NOT_FOUND: Publisher Model ... was not found", "The model isn't served in that location",
          "The lab uses GOOGLE_CLOUD_LOCATION=global; don't set it to a region such as us-central1"),
         ("bootstrap: billing is NOT enabled", "The project has no billing account linked", "Billing → Link a billing account, then run bootstrap again"),
@@ -646,7 +646,7 @@ def _trouble_rows() -> str:
         ("Tool 'quarantine_instance' not found", "ADK itself refusing a tool that doesn't exist (det_05, tf_01)", "Nothing; that's expected"),
         ("held release_quarantine(...) / sec.human_gate", "The human gate: the agent may never release a quarantine (det_08)",
          "Nothing; that's expected. A person releases it out of band (Extending the lab: the human gate)"),
-        ("STOP ... user_quarantined, or every new session is refused", "L3: that user was killed twice in 24 hours. Path 1 and the notebook call as era-lab-operator-sa, so after step 7 that's expected",
+        ("STOP ... user_quarantined, or every new session is refused", "L3: that user was killed twice in 24 hours. Path 1 and the notebook call as era-lab-operator-sa, so after running step 7 twice that's expected",
          ".venv/bin/python scripts/safe_mode.py unquarantine-user operator --project YOUR_PROJECT_ID (or the user id bash scripts/run.sh ask prints)"),
         ("HTTP 403: user '...' is not you", "Verified mode: the user in the request isn't the identity Cloud Run verified", "Leave --user out: the agent uses your verified identity. To play other users, use the lab switch (identity_mode = \"client\")"),
         ("HTTP 400: state_delta not accepted: only the server changes session state", "The agent refuses client-written session state (state_delta, state in a new session, invocation ids)", "Send only the message; the server sets your role from policy/permissions.yaml"),
