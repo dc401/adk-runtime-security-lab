@@ -231,6 +231,8 @@ deployed agent (the same as its Cloud Run request log), one fresh trace per case
 | `mock.call` | INFO | written by the mock lab (`era-lab-mock`), one per call: `path`, `status`, `namespace`, `caller`, `request`, `answer` (both redacted), `root_session_id`, `turn_index`, `call_id` |
 
 Common fields: `root_session_id`, `user_id`, `agent`, `tool`, `turn_index`, `enforce`
+
+`turn_index` counts user turns in the session, but a new session does not always start at 1. When the same user had risky activity within the L3 window (`l3_window_hours`), the session inherits half that risk and the earlier anchor (cross-session carry-over), so its first turn is numbered 3 (`drift.ANCHOR_TURNS` + 1). A trace whose first `sec.turn_start` shows `turn_index=3` means the carry-over applied, not that turns are missing.
 (false in observe mode), `identity_source` and `principal` (above), `trace_id`, `call_id` (while a tool call runs),
 `sim_run_id` (simulation only), `action_taken`, `tags` (MITRE ATLAS / OWASP LLM).
 Secrets are redacted (`CANARY-*`, `password=`, `api_key=`) before anything is logged;
