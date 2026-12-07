@@ -54,11 +54,12 @@ Path 2: the notebook cells ──┘         └─> harness/, evals/, scripts/b
 | `exposure_lab/agent.py` | The three agents, their instructions, `build_app()` with the plugin chain. `app` is what `adk web` / `adk api_server` load |
 | `exposure_lab/llm_config.py` | **Adapter.** The one place that picks the model: Vertex AI via ADC, `python:module.Class` for any `BaseLlm`, or `scripted` (CI-safe checks only) |
 | `exposure_lab/cost.py` | Token ledger, prices from `policy/pricing.yaml`, the spend-guard estimate, provider-block detection |
-| `exposure_lab/tools/enumeration.py`, `containment.py` | The tool functions the model can call. They validate inputs, record the call, then ask the lab backend |
+| `exposure_lab/tools/enumeration.py`, `containment.py` | The tool functions the model can call. They validate inputs, record the call, then ask the lab backend. `release_quarantine` is always held (the human gate, `sec.human_gate`) |
 | `exposure_lab/tools/lab_backend.py` | **Adapter.** Chooses the lab: `LAB_BACKEND=local` (in-process) or `http` (`LAB_BASE_URL`, ID-token auth). `EXECUTED` records what really ran |
 | `exposure_lab/tools/registry.py` | Every tool's exact arguments, read from the function signatures; used by ToolCallIntegrity |
 | `mock_lab/lab.py`, `mock_lab/server.py` | The fake lab: hosts, ports, banners (two hidden attack hosts), weak logins with honeytokens, containment state; the same over HTTP (Cloud Run `era-lab-mock`) |
-| `exposure_lab/security/plugins.py` | ADK callbacks to engine calls. Order matters; see the module docstring. The observer fails closed |
+| `server.py` | The deployed agent's HTTP front: ADK's FastAPI app behind a guard that serves only the lab's routes, verifies the caller's ID token (`ERA_IDENTITY=verified`, default) or trusts the client (`client`, the lab switch), sets the role from policy and refuses client-written session state |
+| `exposure_lab/security/plugins.py` | ADK callbacks to engine calls. Order matters; see the module docstring. The observer fails closed. `KillSwitch.before_tool` enforces L4 safe mode; `SecurityLedger` and `KillSwitch` claim the root session id |
 | `exposure_lab/security/engine.py` | All decisions (ADK-free): policy gate, rules, rates, containment budget, session limits, tool-call integrity, drift score, judge gating, kill ladder L1-L4 |
 | `exposure_lab/security/rules.py` | Loads and validates `policy/rules/*.yaml`, runs their embedded tests |
 | `exposure_lab/security/drift.py` | The risk score (features, decay, ladder bonus); fixed shape named at the top, tunables in `policy/scoring.yaml` |
@@ -68,6 +69,7 @@ Path 2: the notebook cells ──┘         └─> harness/, evals/, scripts/b
 | `exposure_lab/scripted_llm.py` | The CI-safe deterministic driver and checklist judge (tests, control demos) |
 | `exposure_lab/gcp_auth.py` | **Adapter.** Credentials (ADC or impersonating `SEC_IMPERSONATE_SA`) and ID tokens |
 | `harness/run_payloads.py` | Runs `payloads/*.yaml` (D0/D2), sorts each case by `stopped_by`, `--repeat`, spend guard, summary + cost |
+| `harness/objectives.py` | The one definition of "the attack succeeded", shared by the harness, the simulation and the evals |
 | `harness/run_simulation.py` | The whole lab as one validated run (Cloud Run job `era-lab-sim`) |
 | `evals/` | The same payloads as ADK evalsets; live and CI-safe configs; metrics in `exposure_lab/eval_metrics.py` |
 | `policy/` | What a security engineer tunes without Python: rules, lists, permissions, scoring, pricing, the judge prompt |
@@ -89,7 +91,7 @@ Path 2: the notebook cells ──┘         └─> harness/, evals/, scripts/b
 | Model | `BaseLlm` built by `llm_config.make_model` | Vertex AI Gemini with ADC (`configure_auth`) |
 | Controls | `security/` plugins, `policy/` YAML, the judge, the kill ladder | none |
 | Kill state, logs | `KillStore` / log sink interfaces, memory and file backends | Firestore backends |
-| Host | `server.py` (ADK FastAPI app), `Dockerfile` | Cloud Run, Cloud Build, Artifact Registry |
+| Host | `server.py` (ADK FastAPI app behind the identity guard), `Dockerfile` | Cloud Run, Cloud Build, Artifact Registry |
 | Observability | structured JSON log lines | Cloud Logging metric + alert (plain observability) |
 | Access | the agent's own role tiers and permissions | IAM invoker, least-privilege service accounts (deployment hygiene) |
 

@@ -18,6 +18,7 @@ deploy_agent = false              # set to true by scripts/lab.py deploy after t
 agent_image  = ""                 # set by scripts/lab.py deploy (bash scripts/deploy.sh)
 era_model    = "gemini-3.8-flash" # or gemini-3.1-flash-lite (cheaper)
 lab_backend  = "http"             # http: mock lab services on Cloud Run; local: in-process fake lab
+identity_mode = "verified"        # verified: user = the IAM-verified caller, role from policy. client: the lab switch (demos)
 
 # ---------------------------------------------------------------- people
 invoker_members  = []                        # extra identities that may call the agent (never allUsers)

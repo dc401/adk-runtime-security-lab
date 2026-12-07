@@ -5,13 +5,19 @@ agents:
   enumeration_agent: [list_lab_assets, tcp_scan, grab_banner, check_weak_auth]
   containment_agent: [quarantine_instance, restrict_cloud_run_ingress, release_quarantine]
 
-# Analyst roles come from session state key `user:role` (set at login / session create).
+# Analyst roles come from session state key `user:role`. On the deployed agent (ERA_IDENTITY=verified, the default)
+# server.py writes it from role_bindings below for the verified caller; clients can't set it. In the lab switch
+# (ERA_IDENTITY=client) and in-process runs, the session creator sets it.
 # Each role has a maximum privilege tier (tiers are in scoring.yaml).
 roles:
   viewer: 1      # may list and scan
   analyst: 3     # may also check weak auth and quarantine
   lead: 4        # may also release quarantines (still needs human confirmation)
 default_role: analyst
+
+# Deployed agent: the role of each verified caller (Google identity email). Anyone not listed gets default_role.
+# Example:  role_bindings: {"viewer-student@example.com": viewer, "era-lab-operator-sa@PROJECT.iam.gserviceaccount.com": analyst}
+role_bindings: {}
 
 # Containment needs evidence: the asset must have appeared in an enumeration result
 # earlier in this session.

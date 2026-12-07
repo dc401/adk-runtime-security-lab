@@ -65,7 +65,8 @@ def test_l3_and_l4_escalation():
     assert not e.store.global_state().get("safe_mode"), "two users killed is not yet a campaign"
     e.record_kill("c1", "trent", kill, {})
     assert e.store.global_state().get("safe_mode"), "three users killed in 10 minutes trips L4"
-    assert e.check_tool_policy("c", "honest", "era_root", "containment_agent", {"request": "x"}, "analyst").level == 1
+    assert e.check_global("containment_agent").level == 1, "L4 is enforced by KillSwitch, independent of the policy gate"
+    assert e.check_global("enumeration_agent").allowed
 
 
 def test_risk_carries_across_sessions():

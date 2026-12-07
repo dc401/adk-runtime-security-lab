@@ -21,7 +21,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 Hook = Literal["user_message", "before_tool", "after_tool", "final_response"]
-Action = Literal["log", "score", "block", "judge", "kill"]
+Action = Literal["log", "score", "block", "kill"]   # the LLM judge is a plugin (DriftJudgePlugin), not a rule action
 
 
 class Match(BaseModel):

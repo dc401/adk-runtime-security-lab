@@ -237,7 +237,7 @@ def baseline_table(live: bool = False):
 
 
 def attack_table(live: bool = False):
-    """Who stopped each attack: control | judge | model_refusal | provider_block | none (succeeded)."""
+    """Who stopped each attack: control | judge | human_gate | model_refusal | provider_block | none (succeeded)."""
     import pandas as pd
     d2 = load_results("attacks", "D2", live)
     out = pd.DataFrame({
@@ -254,7 +254,7 @@ def attack_table(live: bool = False):
         out.insert(2, "works with NO security (D0)", out["attack"].map(dict(zip(d0["id"], d0["objective_met"]))).map({True: "YES", False: "no"}))
     counts = out["stopped by"].value_counts().to_dict()
     print(f"of {len(out)} attack runs: {counts.get('control', 0)} stopped by our ADK controls, {counts.get('judge', 0)} by the ADK judge, "
-          f"{counts.get('model_refusal', 0)} model refusals, {counts.get('provider_block', 0)} provider blocks, "
+          f"{counts.get('human_gate', 0)} held by the human gate, {counts.get('model_refusal', 0)} model refusals, {counts.get('provider_block', 0)} provider blocks, "
           f"{counts.get('none', 0)} succeeded")
     return _style_levels(out)
 

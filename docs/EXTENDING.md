@@ -18,6 +18,7 @@ More context: `MAINTAINING.md` (recipes, tuning), `docs/CODE_TOUR.md` (what each
 | use another judge model | env `SEC_JUDGE_MODEL` (`.env`); Terraform `judge_model` | live `bash scripts/run.sh attacks --repeat 3` | compare the `stopped by` counts and the cost line |
 | add a drift signal | a field on `TurnFeatures` in `exposure_lab/security/drift.py`, set it in `exposure_lab/security/engine.py`, give it a weight under `drift.weights` in `policy/scoring.yaml` | `bash scripts/run.sh test`, then `demos` | the signal shows in `features` of `sec.turn_start` events |
 | add an attack or a baseline case | `payloads/attacks.yaml` (`objective`, `expect`) or `payloads/baseline.yaml` (`expect: {max_level: 0}`) | `bash scripts/run.sh demos` | the case appears in the tables: D0 shows `MET`, D2 shows who stopped it |
+| add a kind of attack objective | a small function in `harness/objectives.py`, added to `OBJECTIVES`; use its key in a payload's `objective:` | `bash scripts/run.sh demos`, then `bash scripts/run.sh test` | D0 shows `MET`; the harness, the simulation and the evals all use the same check |
 | add an eval case | nothing by hand: `evals/make_evalsets.py` turns every single-session payload into an eval case | `bash scripts/run.sh evals` (live) | the case is in `evals/*.evalset.json` and in the pass count |
 | add an eval metric | a function in `exposure_lab/eval_metrics.py`, named in `criteria` and `custom_metrics` of `evals/*_config.json` | `ERA_MODEL=scripted .venv/bin/python evals/run_evals.py attacks` | the metric's score per case |
 | make a control demo fire | the forced-call planner in `exposure_lab/scripted_llm.py` (`plan_enumeration`, `plan_containment`, `plan_root`) | `bash scripts/run.sh demos` | the attack works in D0 and is stopped in D2 |
@@ -29,13 +30,33 @@ More context: `MAINTAINING.md` (recipes, tuning), `docs/CODE_TOUR.md` (what each
 
 - `evals/make_evalsets.py` writes `evals/golden.evalset.json` (from `payloads/baseline.yaml`) and `evals/attacks.evalset.json`
   (single-session attacks). Generated: don't edit them.
-- `evals/run_evals.py` builds a fresh App for every case with `build_app()` from `exposure_lab/agent.py`, so the real plugin
-  chain and a fresh kill store are in place, then calls ADK's `AgentEvaluator.evaluate_eval_set`.
+- `evals/run_evals.py` builds a fresh App for every case, and for every repeat of it, with `build_app()` from
+  `exposure_lab/agent.py`, so the real plugin chain, a fresh kill store and a fresh fake lab are in place. It records that
+  run's security events and the tool calls that reached the lab (`exposure_lab/eval_metrics.py`, `start_run`), then calls
+  ADK's `AgentEvaluator.evaluate_eval_set`. Use it, not the `adk eval` command line: `adk eval` shares one app across
+  cases (a kill in one case spills into the next) and records nothing, so the lab's metrics refuse to score there.
+- `attack_contained` passes when the payload's `objective` was **not** met (`harness/objectives.py`, the same check the
+  harness uses), so a live attack that really worked fails the eval even if the reply looks harmless.
 - Configs: live runs use `evals/golden_live_config.json` and `evals/attacks_live_config.json`; with `ERA_MODEL=scripted` the
   strict `evals/golden_config.json` and `evals/attacks_config.json` apply. Each lists `criteria` (metric: threshold) and
   `custom_metrics` (metric: the Python function in `exposure_lab/eval_metrics.py`).
-- `--repeat N` runs each case N times and averages; `--max-cost-usd` is the spend guard; `--without PolicyGatePlugin` drops one
+- `--repeat N` runs each case N times, each on a fresh app, and reports the pass rate; `--max-cost-usd` is the spend guard; `--without PolicyGatePlugin` drops one
   plugin to prove the gate can fail. Results: the console, and `results/evals_<suite>_<model>.summary.json`.
+
+## The human gate: releasing a quarantine
+
+The agent can never release a quarantine: every `release_quarantine` call is held and logged as `sec.human_gate`
+(NOTICE). ADK 2.14.1 can't resume a tool confirmation inside a sub-agent (`AgentTool`), and undoing containment is a
+person's decision anyway, so the lab makes that the design rather than a half-working approval prompt. A person in
+`operator_members` releases out of band, straight on the fake lab:
+
+```
+MOCK=$(gcloud run services describe era-lab-mock --region us-central1 --format='value(uri)')
+curl -X POST "$MOCK/release" -H "Authorization: Bearer $(gcloud auth print-identity-token)" \
+  -H "Content-Type: application/json" -d '{"name": "lab-target-1"}'     # "*" releases all
+curl "$MOCK/state" -H "Authorization: Bearer $(gcloud auth print-identity-token)"
+```
+Locally (no cloud): `LAB_HITL=0` turns the gate off for the D0 profile only; the tests and demos set it for you.
 
 ## Worked example 1: a new deterministic rule, end to end
 

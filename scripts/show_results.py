@@ -209,7 +209,7 @@ def cli() -> int:
     except Exception as exc:  # google.api_core / google.auth errors, without importing them at module level
         text = f"{type(exc).__name__}: {exc}"
         if "NotFound" in text or "does not exist" in text:
-            print("No lab data: the Firestore database (default) doesn't exist in this project. "
+            print("No lab data: the Firestore database era-lab-db doesn't exist in this project. "
                   "Deploy first (bash scripts/deploy.sh), or check --project.")
         elif "RefreshError" in text or "invalid_grant" in text or "DefaultCredentialsError" in text:
             print("Not logged in for Python: run  gcloud auth application-default login")

@@ -65,7 +65,7 @@ def hook_rows() -> str:
     for i, name in enumerate(order, 1):
         for fn in classes[name].body:
             if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and fn.name.endswith("_callback"):
-                doc = (ast.get_docstring(fn) or "").splitlines()[0] if ast.get_docstring(fn) else ""
+                doc = " ".join((ast.get_docstring(fn) or "").split("\n\n")[0].split())   # the first paragraph
                 hook = fn.name.replace("_callback", "")
                 rows.append(f"| {i}. `{name}` | `{hook}` | {doc} | {link(rel, f'line {fn.lineno}')} |")
     return "\n".join(rows)
@@ -120,6 +120,12 @@ engine, which applies the YAML rules, the permissions and evidence-first:
 
 {code_of("exposure_lab/security/plugins.py", "PolicyGatePlugin.before_tool_callback")}
 
+Before any of this, on the deployed agent, a guard in front of ADK's HTTP server ({link("server.py", "server.py")})
+decides who is asking. It serves only the routes the lab uses, verifies the caller's Google ID token, sets the user id
+to that caller and the role from `policy/permissions.yaml`, and refuses any session state a client tries to write
+(`state_delta`, state in a new session). So the plugins can trust `user_id`, `user:role` and the root session id
+(`ROOT_SID`, claimed by SecurityLedger and KillSwitch for `era_root`) that the kill ladder keys on.
+
 In the control demos a scripted driver produces these inputs; with a live model they are whatever the user typed and the
 model chose at runtime. The plugins and the engine are the same either way.
 
@@ -136,7 +142,7 @@ model chose at runtime. The plugins and the engine are the same either way.
 | `severity`, `owner`, `tags` | Triage data (tags map to MITRE ATLAS and OWASP LLM Top 10) |
 | `hook` | Where it runs: `user_message`, `before_tool`, `after_tool` or `final_response` |
 | `match` | What it looks for: tools, a field, `any_regex` (or `@list:name`), allowlists, CIDRs |
-| `action` | `log`, `score`, `block`, `judge` or `kill` |
+| `action` | `log`, `score`, `block` or `kill` (the LLM judge is a plugin, not a rule action) |
 | `tests` | At least one `hit` and one `miss`; `bash scripts/run.sh rules-test` runs them |
 
 {excerpt("policy/rules/ERA-001_protected_asset.yaml")}

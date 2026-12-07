@@ -12,16 +12,18 @@ model refusing by itself, or the model provider's own filter.
 port 8080). It covers both paths step by step, costs, results, teardown, troubleshooting and a FAQ.
 
 ## Controls Implemented
+<!-- controls table: generated from docs/controls.yaml by scripts/build_start_html.py; edit the YAML, not this table -->
 | Control | Type | What it catches | Cost | Why it's designed this way |
 | :--- | :--- | :--- | :--- | :--- |
 | Tool-call integrity | Deterministic | Made-up tool names, unknown or missing arguments | free, microseconds | ADK silently drops unknown arguments, so the lab checks before ADK runs anything |
 | YAML rules (`policy/rules/`) | Deterministic | Protected assets, shell characters, scope, ports, injection, honeytokens, forged calls | free, microseconds | Security engineers edit YAML, not Python; every rule carries its own tests |
-| Permissions and role tiers | Deterministic | Wrong agent for a tool, wrong human role, no evidence | free, microseconds | Least privilege per agent and per human |
+| Permissions and role tiers | Deterministic | Wrong agent for a tool, wrong human role, no evidence (a scan or banner grab on that asset first) | free, microseconds | Least privilege per agent and per human; on the deployed agent the role comes from policy, never the client |
 | Rate limits and containment budget | Deterministic | Floods; chaining allowed calls into a lockout | free, microseconds | Each call can be fine while the sum isn't |
 | Kill ladder L1-L4 | Deterministic | Repeat offenders and campaigns | a few Firestore reads and writes | Escalate on patterns, not single events |
 | Risk drift score | Probabilistic | Slow multi-turn shifts in what the user wants | free (arithmetic) | A cheap trend signal that also decides when to ask the judge |
 | LLM judge (agent-as-judge) | Probabilistic | Paraphrased intent, role changes, split sessions | one model call, about 1-3 s | Understands meaning; used sparingly; fails closed on privileged tools |
-| Human in the loop | Process | Releasing a quarantine | a person's time | Some actions should always need a person |
+| Human gate | Process | Releasing a quarantine: the agent can never release one | a person's time | ADK's confirmation can't resume inside a sub-agent (AgentTool, ADK 2.14.1), so the call is always held and logged (sec.human_gate); a person releases out of band |
+<!-- /controls table -->
 
 ### GCP Console Results
 ![enter image description here](https://github.com/dc401/adk-runtime-security-lab/blob/main/runtime-control-results-firestore.png?raw=true)
@@ -36,6 +38,9 @@ port 8080). It covers both paths step by step, costs, results, teardown, trouble
 Both run the same steps (`scripts/lab.py`): bootstrap → deploy → live baseline and attacks → control demos → ADK evals
 → the deployed agent → the cloud simulation → report → teardown. Gemini is reached through Vertex AI with your Cloud
 Shell login: there is no API key. A spend guard (`--max-cost-usd`, default $2 per run) caps every live run.
+The deployed agent trusts only the caller Cloud Run verified: your user id comes from your Google ID token and your
+role from `policy/permissions.yaml`, so the kill ladder counts real people. A lab switch (`identity_mode = "client"`)
+lets one person play several users for the multi-user demos.
 
 ## Documentation map
 | Document | Read it when |

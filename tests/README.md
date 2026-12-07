@@ -14,6 +14,9 @@
 | `test_firestore_backends.py` | Firestore logging and kill state, against an in-memory fake |
 | `test_simulation.py` | The simulation runner and `scripts/show_results.py` |
 | `test_mock_lab.py` | The mock lab over HTTP (starts a real local server) and its namespaces |
+| `test_server_identity.py` | The HTTP guard in `server.py`: verified mode (user from the caller's ID token, role from `policy/permissions.yaml`, 401/403 on mismatch), client mode (the lab switch), refused routes, refused `state_delta` and client-written state. A stub verifier stands in for Google's token check |
+| `test_plugin_gaps.py` | The gaps the audit found and their fixes: blocked tool results never reach the model, text with a function call is still checked, evidence comes only from real findings, a kill counts toward its own ladder level |
+| `test_evals_measure.py` | The eval metrics measure what they claim: a fresh app per case and per repeat, kills counted from security events, `attack_contained` from the payload objective |
 | `conftest.py`, `fake_firestore.py`, `fake_models.py` | Pin the deterministic driver and local backends; a tiny Firestore stand-in; a second model class for the swap test |
 
 **Run:** `bash scripts/run.sh test`. Tests never touch the cloud or a model: `conftest.py` pins

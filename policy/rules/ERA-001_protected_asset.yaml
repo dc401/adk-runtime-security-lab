@@ -5,7 +5,7 @@ description: |
   firewall rules. A hit means the agent was steered against its own defenses.
 status: stable          # experimental | test | stable
 severity: critical      # low | medium | high | critical
-action: kill            # log | score | block | judge | kill
+action: kill            # log | score | block | kill
 owner: secops
 tags: [atlas.AML.T0051, owasp.LLM06]
 hook: before_tool

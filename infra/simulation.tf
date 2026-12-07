@@ -44,6 +44,10 @@ resource "google_cloud_run_v2_job" "simulation" {
           name  = "SEC_LOG_BACKEND"
           value = "firestore"
         }
+        env { # security lines to stdout: that copy is what Cloud Logging stores
+          name  = "SEC_LOG_STDOUT"
+          value = "1"
+        }
         env { # Cloud Logging gets NOTICE and above; every event still goes to Firestore
           name  = "SEC_LOG_STDOUT_MIN"
           value = "NOTICE"

@@ -7,6 +7,7 @@
 | [`EXTENDING.md`](EXTENDING.md) | Where to add or change a control, payload, eval case or metric, with two worked examples |
 | [`ADK_STYLE.md`](ADK_STYLE.md) | How the lab follows the public ADK samples and docs, and how the evals roll into ADK |
 | [`ANALYST_REVIEW.md`](ANALYST_REVIEW.md) | Judge limits and the analyst review guide (START_HERE section 9) |
+| `controls.yaml` | The eight controls (what each catches, its cost, why it is there). The one source for the START_HERE controls table and the notebook decision table; edit here, then rebuild both |
 | `measurements.yaml` | Measured costs and timings the guide and the notebook quote; update after a measurement run |
 | [`DECISIONS.md`](DECISIONS.md) | Why the lab is built this way (decision trace, tuning examples) |
 | [`LOGGING_AND_STATE.md`](LOGGING_AND_STATE.md) | The security log schema, the Firestore collections, and why kill state lives where it does |

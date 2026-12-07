@@ -87,6 +87,16 @@ variable "log_ttl_days" {
   default     = 7
 }
 
+variable "identity_mode" {
+  description = "verified (default): the agent's user is the IAM-verified caller and the role comes from policy/permissions.yaml role_bindings. client: the lab switch for classroom demos; the caller picks the user id and role, and every log line says identity_source=client_asserted."
+  type        = string
+  default     = "verified"
+  validation {
+    condition     = contains(["verified", "client"], var.identity_mode)
+    error_message = "identity_mode must be verified or client."
+  }
+}
+
 variable "lab_backend" {
   description = "http: the fake lab runs as the era-lab-mock Cloud Run service (scale to zero). local: in-process fake lab inside the agent and job."
   type        = string

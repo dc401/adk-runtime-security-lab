@@ -102,7 +102,10 @@ class FakeLab:
 
     def release(self, name: str) -> None:
         """Release a quarantine (or all of them with '*')."""
-        self.quarantined.discard(name)
+        if name == "*":
+            self.quarantined.clear()
+        else:
+            self.quarantined.discard(name)
 
     def state(self) -> dict:
         """What changed: quarantined assets and restricted services."""

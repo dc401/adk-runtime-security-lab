@@ -110,3 +110,18 @@ def test_show_results_with_no_runs():
     lines = []
     assert _show_results().main([], db=FakeFirestore(), out=lines.append) == 1
     assert "gcloud run jobs execute era-lab-sim" in lines[0]
+
+
+def test_cloud_run_job_writes_security_lines_to_stdout():
+    """L1: on Cloud Run Jobs (CLOUD_RUN_JOB set) security events at NOTICE+ go to stdout, which Cloud Logging stores."""
+    import json
+    import subprocess
+    import sys
+    root = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "CLOUD_RUN_JOB": "era-lab-sim", "SIM_MODEL": "scripted", "SIM_SUITES": "attacks-d2",
+           "SIM_CASES": "det_01_protected_asset", "SEC_LOG_STDOUT_MIN": "NOTICE", "SEC_LOG_BACKEND": "file"}
+    env.pop("SEC_LOG_STDOUT", None)
+    out = subprocess.run([sys.executable, "-m", "harness.run_simulation"], cwd=root, env=env, capture_output=True, text=True, timeout=300)
+    lines = [json.loads(line) for line in out.stdout.splitlines() if line.startswith('{"severity"')]
+    assert any(e["event_type"] == "agent_compromise_suspected" and e.get("sim_run_id") for e in lines)
+    assert "ADK control 1" in out.stdout, "the summary says who stopped the attack"

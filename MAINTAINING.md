@@ -59,6 +59,10 @@ What each file does: [`docs/CODE_TOUR.md`](docs/CODE_TOUR.md). Why it is built t
 | Model prices | `policy/pricing.yaml` | `exposure_lab/cost.py` (cost lines, spend guard), `START_HERE.html` |
 | Required Google Cloud APIs | `infra/required_apis.yaml` | `scripts/bootstrap.py`, `infra/main.tf`, `START_HERE.html`, `tests/test_bootstrap.py` |
 | Rules, lists, permissions, thresholds, session limits | `policy/` | `exposure_lab/security/engine.py` |
+| The controls table (name, type, what it catches, cost, why) | `docs/controls.yaml` | `START_HERE.html` (section 6), the notebook decision table, the `README.md` table (between its marker comments; `build_start_html.py` rewrites it, `--check` fails if stale) |
+| What "the attack succeeded" means | `harness/objectives.py` (`OBJECTIVES`) | `harness/run_payloads.py`, the simulation job, `exposure_lab/eval_metrics.py` |
+| Who the caller is, and their role | `server.py` (verified ID token) + `policy/permissions.yaml` `role_bindings` | every security event (`identity_source`, `principal`), the kill ladder |
+| What lands where (Cloud Logging, Firestore, nowhere) | `docs/LOGGING_AND_STATE.md` | `START_HERE.html` (section 11) |
 | Attacks and baseline cases | `payloads/*.yaml` | harness, `evals/make_evalsets.py`, `START_HERE.html`, the tests |
 | The front-door guide | `scripts/build_start_html.py` + `scripts/start_here_template.html` | generates `START_HERE.html` |
 | The notebook | `notebooks/_build_notebook.py` | generates `notebooks/student_workshop.ipynb` |
@@ -68,7 +72,9 @@ tasks and `--flags` that don't exist, a stale `START_HERE.html`, and forbidden t
 
 ## The checks (run them after every recipe)
 ```bash
-bash scripts/run.sh test         # CI-safe deterministic checks: ~155 tests, network blocked, no cost
+bash scripts/run.sh test         # CI-safe deterministic checks: ~190 tests, network blocked, no cost
+                                 # (test_server_identity.py, test_plugin_gaps.py and test_evals_measure.py hold the
+                                 #  audit findings of 2026-12-06 fixed: the HTTP guard, plugin gaps, evals measuring)
 bash scripts/run.sh demos        # control demos: the baseline is quiet, every control fires
 bash scripts/run.sh mutations    # each rule/plugin removed in turn: exactly its attacks must fail (DEAD = unneeded control)
 bash scripts/run.sh check        # check_docs + check_links --offline

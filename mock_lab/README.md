@@ -9,6 +9,10 @@
 - `LAB_BACKEND=local` (default): in-process, used offline and by the tests.
 - `LAB_BACKEND=http` with `LAB_BASE_URL`: the HTTP service, used in the cloud.
 
+`release` takes a name, or `"*"` to release every quarantine. The agent can never call it successfully (the human
+gate holds `release_quarantine`); a person in `operator_members` releases out of band with a `POST /release` to
+`era-lab-mock` (the command is in `docs/EXTENDING.md`, "The human gate").
+
 The `X-Lab-Namespace` header keeps a simulation's state apart from live use. Nothing here
 touches real infrastructure, and there are no Google Cloud imports.
 

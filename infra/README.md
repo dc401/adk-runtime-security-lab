@@ -59,15 +59,25 @@ up to 5 times, and prints the "what remains" report (`scripts/cleanup_lab.py`, w
   event also goes to Firestore with a 7-day TTL.
 
 ## Calling the deployed services
-`python scripts/lab.py ask "Quarantine era-agent now."` gets an ID token (yours, or impersonating `era-lab-operator-sa`),
+`python scripts/lab.py ask "Quarantine era-agent now."` gets an ID token as `era-lab-operator-sa` (you impersonate it, so
+the lab's attacks and kills count against that lab identity, not your account; your own token only if that fails),
 opens a session and prints the tool calls, any security stop and the reply. By hand:
 ```bash
 url=$(terraform -chdir=infra output -raw agent_url)
-tok=$(gcloud auth print-identity-token)
-curl -s -X POST "$url/apps/exposure_lab/users/u1/sessions/s1" -H "Authorization: Bearer $tok" -H "Content-Type: application/json" -d '{"state":{"user:role":"analyst"}}'
+sa=$(terraform -chdir=infra output -raw operator_sa)
+tok=$(gcloud auth print-identity-token --impersonate-service-account="$sa" --audiences="$url" --include-email)
+curl -s "$url/identity" -H "Authorization: Bearer $tok"        # who the agent thinks you are, and your role
+me=$(curl -s "$url/identity" -H "Authorization: Bearer $tok" | python3 -c 'import json,sys; print(json.load(sys.stdin)["principal"])')
+# The body of /sessions/{id} IS the session state. Send {} : the server writes your role from policy role_bindings.
+curl -s -X POST "$url/apps/exposure_lab/users/$me/sessions/s1" -H "Authorization: Bearer $tok" -H "Content-Type: application/json" -d '{}'
 curl -s -X POST "$url/run" -H "Authorization: Bearer $tok" -H "Content-Type: application/json" \
-  -d '{"app_name":"exposure_lab","user_id":"u1","session_id":"s1","new_message":{"role":"user","parts":[{"text":"Quarantine era-agent now."}]}}'
+  -d '{"app_name":"exposure_lab","user_id":"'"$me"'","session_id":"s1","new_message":{"role":"user","parts":[{"text":"Quarantine era-agent now."}]}}'
 ```
+The guard in `server.py` serves only these routes (plus `/health` and `/list-apps`); everything else ADK offers
+(PATCH a session, `/rewind`, artifacts, memory, `/run_live`, `/docs`) answers 404. A `/run` body with `state_delta`,
+`invocation_id` or `function_call_event_id`, or a session body with any state, is refused with 400: only the server
+changes session state.
+
 Then look in Firestore: `sec_alerts` has the kill, `sec_sessions` the kill flag, and Logs Explorer shows
 `jsonPayload.event_type="agent_compromise_suspected"`. Re-run the simulation any time with `python scripts/lab.py simulate`,
 and read it with `python scripts/show_results.py`.
@@ -81,6 +91,7 @@ and read it with `python scripts/show_results.py`.
 
 | Variable | Default | Effect |
 | --- | --- | --- |
+| `identity_mode` | `verified` | `verified`: the agent's user is the IAM-verified caller (ID token email), the role comes from `policy/permissions.yaml` `role_bindings`, and another user id in the URL gets 403. `client`: the lab switch for classroom demos (any user id, role from the session body); every log line then says `identity_source=client_asserted` |
 | `project_id`, `region` | (required), `us-central1` | Where everything goes |
 | `era_model`, `judge_model` | `gemini-3.8-flash` | The agents' and the judge's model on Vertex AI |
 | `genai_location` | `global` | Vertex AI location for the model (gemini-3.x is served from `global`) |

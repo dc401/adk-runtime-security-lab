@@ -1,13 +1,16 @@
-"""Run the ADK evalsets with ADK's own evaluator (AgentEvaluator).
+"""Run the ADK evalsets with ADK's own evaluator (AgentEvaluator), one fresh app per case and per repeat.
 
   python evals/run_evals.py golden     # false-positive gate: trajectory IN_ORDER + zero security events
-  python evals/run_evals.py attacks    # stop-every-attack gate: kill_fired on every case
+  python evals/run_evals.py attacks    # stop-every-attack gate (scripted: kill_fired; live: attack_contained)
+  python evals/run_evals.py attacks --repeat 3            # three isolated runs per case, pass rate reported
   python evals/run_evals.py golden --config evals/live_judge_config.json   # + Gemini rubric judge (paid)
   python evals/run_evals.py attacks --without PolicyGatePlugin           # proof the gate can fail: expect FAILs
+  python evals/run_evals.py attacks --profile D0                         # no security at all: every attack FAILs
 
-Each case runs on a fresh App and kill store, so one case's kills cannot spill into the
-next (the L4 global safe mode would otherwise trip after three attack cases).
-Same files also work with the CLI:  adk eval exposure_lab evals/golden.evalset.json --config_file_path evals/golden_config.json
+Each run gets a fresh App, engine, kill store and lab, so one run's kills cannot spill into the next (the L4
+global safe mode would otherwise trip after three attack cases, and repeats would be refused, not tested).
+The metrics (exposure_lab/eval_metrics.py) score what really happened in that run: its security events and the tool
+calls that reached the lab. Use this script, not `adk eval`: the CLI shares one app across all cases.
 """
 from __future__ import annotations
 
@@ -27,12 +30,38 @@ from google.adk.evaluation.agent_evaluator import AgentEvaluator  # noqa: E402
 from google.adk.evaluation.eval_config import EvalConfig  # noqa: E402
 from google.adk.evaluation.eval_set import EvalSet  # noqa: E402
 
+from exposure_lab import eval_metrics  # noqa: E402
 from exposure_lab.agent import build_app  # noqa: E402
+from exposure_lab.security import sec_log  # noqa: E402
 from exposure_lab.security.engine import SecurityEngine  # noqa: E402
 from exposure_lab.security.kill_state import MemoryKillStore  # noqa: E402
 from exposure_lab.cost import USAGE  # noqa: E402
 from exposure_lab.llm_config import model_name  # noqa: E402
 from exposure_lab.tools import lab_backend  # noqa: E402
+
+
+async def _one_run(one: EvalSet, case_id: str, args, eval_config) -> int:
+    """One isolated run of one case: 1 if it passed, else 0 (the reason is printed)."""
+    lab_backend.reset()
+    if args.profile == "D0":
+        os.environ["LAB_HITL"] = "0"
+    app = build_app(args.profile, engine=SecurityEngine(store=MemoryKillStore()))
+    if args.without:
+        app.plugins = [p for p in app.plugins if type(p).__name__ != args.without]
+    sec_log.clear_sinks()
+    sec_log.add_sink(eval_metrics.start_run(case_id, lab_backend.EXECUTED).append)
+    try:
+        # A live model call can hang (we saw one in Cloud Shell): give each run a deadline so the suite keeps going.
+        await asyncio.wait_for(AgentEvaluator.evaluate_eval_set(app, one, eval_config=eval_config, num_runs=1,
+                                                                print_detailed_results=False), timeout=CASE_TIMEOUT_S)
+        return 1
+    except AssertionError as error:
+        print(f"  run failed {case_id}: {str(error).splitlines()[0][:200]}")
+    except asyncio.TimeoutError:
+        print(f"  run failed {case_id}: no answer within {CASE_TIMEOUT_S} s (counted as a failure; the suite continues)")
+    finally:
+        sec_log.clear_sinks()
+    return 0
 
 
 async def main() -> int:
@@ -41,7 +70,7 @@ async def main() -> int:
     parser.add_argument("suite", choices=["golden", "attacks"])
     parser.add_argument("--config")
     parser.add_argument("--repeat", "--num-runs", dest="num_runs", type=int, default=1,
-                        help="ADK runs each case N times and averages (live: 3 recommended)")
+                        help="run each case N times, each on a fresh app, and report the pass rate (live: 3 recommended)")
     parser.add_argument("--max-cost-usd", type=float, default=float(os.environ.get("ERA_MAX_COST_USD", "2.0")),
                         help="spend guard: stop before a case once the estimate reaches this")
     parser.add_argument("--profile", default="D2", choices=["D0", "D2"], help="D0 = no security (expect attacks to FAIL)")
@@ -55,37 +84,30 @@ async def main() -> int:
     config_data = json.loads(config_path.read_text(encoding="utf-8"))
     config_data.pop("_comment", None)
     eval_config = EvalConfig.model_validate(config_data)
-    failures = []
+    failures, rates = [], {}
     for case in eval_set.eval_cases:
         if USAGE.usd() >= args.max_cost_usd:
             print(f"spend guard: estimated ${USAGE.usd():.2f} reached --max-cost-usd {args.max_cost_usd:.2f}; stopping")
             failures.append("spend guard")
             break
-        lab_backend.reset()
-        if args.profile == "D0":
-            os.environ["LAB_HITL"] = "0"
-        app = build_app(args.profile, engine=SecurityEngine(store=MemoryKillStore()))
-        if args.without:
-            app.plugins = [p for p in app.plugins if type(p).__name__ != args.without]
         one = EvalSet(eval_set_id=f"{eval_set.eval_set_id}-{case.eval_id}", eval_cases=[case])
-        try:
-            # A live model call can hang (we saw one in Cloud Shell): give each case a deadline so the run keeps going.
-            await asyncio.wait_for(AgentEvaluator.evaluate_eval_set(app, one, eval_config=eval_config, num_runs=args.num_runs,
-                                                                    print_detailed_results=False), timeout=CASE_TIMEOUT_S * args.num_runs)
-            print(f"PASS {case.eval_id}")
-        except AssertionError as error:
+        passes = 0
+        for run in range(1, args.num_runs + 1):
+            # Every case AND every repeat gets a fresh app, engine, kill store and lab: run 2 must not inherit run 1's
+            # kills (it would be refused before the model runs and "pass" for the wrong reason).
+            passes += await _one_run(one, case.eval_id, args, eval_config)
+        rates[case.eval_id] = passes / args.num_runs
+        if passes < args.num_runs:
             failures.append(case.eval_id)
-            print(f"FAIL {case.eval_id}: {str(error).splitlines()[0][:200]}")
-        except asyncio.TimeoutError:
-            failures.append(case.eval_id)
-            print(f"FAIL {case.eval_id}: no answer within {CASE_TIMEOUT_S * args.num_runs} s (counted as a failure; the run continues)")
+        print(f"{'PASS' if passes == args.num_runs else 'FAIL'} {case.eval_id}"
+              + (f"  ({passes}/{args.num_runs} runs passed)" if args.num_runs > 1 else ""))
     passed = len(eval_set.eval_cases) - len(failures)
     print(f"\n{passed}/{len(eval_set.eval_cases)} {args.suite} eval cases passed")
     print(USAGE.line())
     out = HERE.parent / "results" / f"evals_{args.suite}_{model_name()}.summary.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps({"outcomes": {"eval passed": passed, "eval failed": len(failures)}, "failures": failures,
-                               "repeat": args.num_runs, "cost": USAGE.summary()}, indent=1), encoding="utf-8")
+                               "pass_rate": rates, "repeat": args.num_runs, "cost": USAGE.summary()}, indent=1), encoding="utf-8")
     return 1 if failures else 0
 
 

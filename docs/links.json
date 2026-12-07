@@ -444,6 +444,58 @@
       "last_checked": "2026-12-01"
     },
     {
+      "concept": "Lab",
+      "url": "https://github.com/dc401/adk-runtime-security-lab/blob/main/cloud-run-mock-service-logs.png?raw=true",
+      "text": "Screenshot: Cloud Run mock service logs",
+      "expect": [],
+      "manual": true,
+      "status": "manual check",
+      "http": null,
+      "final_url": "https://github.com/dc401/adk-runtime-security-lab/blob/main/cloud-run-mock-service-logs.png?raw=true",
+      "title": "",
+      "last_checked": null,
+      "note": "the lab's own README media; not reachable from the build workspace, check by hand"
+    },
+    {
+      "concept": "Lab",
+      "url": "https://github.com/dc401/adk-runtime-security-lab/blob/main/notebook-preview.png?raw=true",
+      "text": "Video preview image (notebook)",
+      "expect": [],
+      "manual": true,
+      "status": "manual check",
+      "http": null,
+      "final_url": "https://github.com/dc401/adk-runtime-security-lab/blob/main/notebook-preview.png?raw=true",
+      "title": "",
+      "last_checked": null,
+      "note": "the lab's own README media; not reachable from the build workspace, check by hand"
+    },
+    {
+      "concept": "Lab",
+      "url": "https://github.com/dc401/adk-runtime-security-lab/blob/main/runtime-control-results-firestore.png?raw=true",
+      "text": "Screenshot: runtime-control results in Firestore",
+      "expect": [],
+      "manual": true,
+      "status": "manual check",
+      "http": null,
+      "final_url": "https://github.com/dc401/adk-runtime-security-lab/blob/main/runtime-control-results-firestore.png?raw=true",
+      "title": "",
+      "last_checked": null,
+      "note": "the lab's own README media; not reachable from the build workspace, check by hand"
+    },
+    {
+      "concept": "Lab",
+      "url": "https://youtu.be/nY7npFdeYhQ",
+      "text": "Exposure Response Lab overview video (YouTube)",
+      "expect": [],
+      "manual": true,
+      "status": "manual check",
+      "http": null,
+      "final_url": "https://youtu.be/nY7npFdeYhQ",
+      "title": "",
+      "last_checked": null,
+      "note": "the lab's own README media; not reachable from the build workspace, check by hand"
+    },
+    {
       "concept": "Threats",
       "url": "https://atlas.mitre.org/",
       "text": "MITRE ATLAS (search technique AML.T0051, LLM Prompt Injection)",

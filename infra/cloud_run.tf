@@ -64,6 +64,10 @@ resource "google_cloud_run_v2_service" "agent" {
         name  = "SEC_LOG_STDOUT_MIN"
         value = "NOTICE"
       }
+      env { # verified: the caller is the Google identity in the ID token (server.py). client: the lab switch.
+        name  = "ERA_IDENTITY"
+        value = var.identity_mode
+      }
       env {
         name  = "SEC_LOG_TTL_DAYS"
         value = tostring(var.log_ttl_days)

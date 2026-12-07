@@ -21,7 +21,7 @@ _FUNCTIONS = {
 
 
 def _signature(fn) -> tuple[frozenset, frozenset]:
-    params = inspect.signature(fn).parameters.values()
+    params = [p for p in inspect.signature(fn).parameters.values() if p.name != "tool_context"]   # ADK fills it, not the model
     required = frozenset(p.name for p in params if p.default is inspect.Parameter.empty)
     return required, frozenset(p.name for p in params)
 

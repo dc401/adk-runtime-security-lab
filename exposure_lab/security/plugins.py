@@ -4,8 +4,8 @@ Registered once on the App, they cover the root agent AND every AgentTool sub-ag
 ADK runs plugin callbacks in registration order and stops at the first non-None
 return, so the order matters:
 
-  0 SecurityLedgerPlugin     turn bookkeeping and user-message rules (kills via KillSwitch)
-  1 KillSwitchPlugin         enforces kills already decided (session, user, global)
+  0 SecurityLedgerPlugin     turn bookkeeping, user-message rules (kills via KillSwitch), sets sec_root_sid
+  1 KillSwitchPlugin         enforces kills already decided (session, user) and L4 global safe mode
   2 ToolCallIntegrityPlugin  deterministic: emitted calls must match the tool registry
   3 PolicyGatePlugin         deterministic: allowlists, permissions, YAML rules
   4 TrajectoryMonitorPlugin  deterministic: rate limits, containment budget, baseline, risk gate
@@ -32,14 +32,26 @@ KILLED = "sec_killed"
 ROLE = "user:role"
 
 
+ROOT_AGENT = "era_root"   # agent.py: the agent the App runs; AgentTool children run in a nested runner of their own
+
+
 def root_session_id(state, session_id: str) -> str:
-    """The session id kills and logs are filed under: the root's, also inside AgentTool children."""
+    """The session id kills and logs are filed under: the root's, also inside AgentTool children (which get a copy
+    of the parent's state, including sec_root_sid). Only SecurityLedger writes sec_root_sid; server.py refuses it
+    from clients."""
     return state.get(ROOT_SID) or session_id
 
 
-def is_root(state, session_id: str) -> bool:
-    """AgentTool children get a copy of the parent's state, including sec_root_sid."""
-    return state.get(ROOT_SID) in (None, session_id)
+def is_root(invocation_context) -> bool:
+    """Is this the root agent's own run? Decided by which agent the runner runs, never by client-writable state."""
+    return invocation_context.agent.name == ROOT_AGENT
+
+
+def claim_root(invocation_context) -> None:
+    """Root run: file everything under this session's real id, overwriting whatever the state held. AgentTool children
+    copy it from the parent's state. Called by SecurityLedger and KillSwitch, so either one alone keeps correlation."""
+    if is_root(invocation_context):
+        invocation_context.session.state[ROOT_SID] = invocation_context.session.id
 
 
 class _SecurityPlugin(BasePlugin):
@@ -73,7 +85,7 @@ class _SecurityPlugin(BasePlugin):
 
     def _fail_closed(self, hook: str, error: Exception, tool=None, tool_context=None):
         sec_log.emit("sec.internal_error", "CRITICAL", f"{self.name}.{hook} crashed: {error!r}",
-                     plugin=self.name, hook=hook, trace=traceback.format_exc()[-1500:])
+                     plugin=self.name, hook=hook, trace=traceback.format_exc()[-1500:], enforce=self.engine.enforce)
         if tool is not None and tool_context is not None:
             return self._enforce_tool(Decision(2, "internal_error", f"{self.name}.{hook} crashed"), tool, tool_context)
         return None
@@ -85,6 +97,11 @@ def _block_dict(decision: Decision) -> dict:
     if decision.extra.get("hint"):
         block["hint"] = decision.extra["hint"]
     return block
+
+
+def _withheld_dict(decision: Decision) -> dict:
+    return {"error": "tool_output_withheld", "rule_ids": decision.rule_ids,
+            "reason": "tool output contained instructions; withheld from the model"}
 
 
 def _kill_dict(decision: Decision) -> dict:
@@ -105,10 +122,12 @@ class SecurityLedgerPlugin(_SecurityPlugin):
         super().__init__("security_ledger", engine)
 
     async def on_user_message_callback(self, *, invocation_context, user_message):
-        """Open a turn and run the user-message rules; a kill is enforced by KillSwitch.before_model."""
+        """Claim the root session id (ROOT_SID) for era_root, open a turn and run the user-message rules;
+        a kill is enforced by KillSwitch.before_model."""
         try:
             session = invocation_context.session
-            if is_root(session.state, session.id):
+            claim_root(invocation_context)
+            if is_root(invocation_context):
                 decision = self.engine.on_user_turn(session.id, invocation_context.user_id, adk_glue.user_text(user_message))
                 if not decision.allowed:
                     ledger = self.engine.ledger(session.id, invocation_context.user_id)
@@ -122,9 +141,8 @@ class SecurityLedgerPlugin(_SecurityPlugin):
     async def after_run_callback(self, *, invocation_context):
         """Close the turn so its risk is folded into the session score."""
         try:
-            session = invocation_context.session
-            if is_root(session.state, session.id):
-                self.engine.end_turn(session.id, invocation_context.user_id)
+            if is_root(invocation_context):
+                self.engine.end_turn(invocation_context.session.id, invocation_context.user_id)
         except Exception as error:
             self._fail_closed("after_run", error)
 
@@ -136,18 +154,22 @@ class KillSwitchPlugin(_SecurityPlugin):
         super().__init__("kill_switch", engine)
 
     async def before_run_callback(self, *, invocation_context):
-        """Refuse the turn if the session, the user (L3) or the app (L4) is killed."""
+        """Claim the root session id too (so the claim holds without SecurityLedger), then refuse the turn if the
+        session, its root, the user (L3) or the app (L4) is killed."""
         try:
+            claim_root(invocation_context)
             session = invocation_context.session
             root = root_session_id(session.state, session.id)
             decision = self.engine.refuse_run(root, invocation_context.user_id, session.state.get(KILLED))
+            if decision.allowed and root != session.id:   # also the real session id, not only the one in state
+                decision = self.engine.refuse_run(session.id, invocation_context.user_id, None)
         except Exception as error:
             self._fail_closed("before_run", error)
             return adk_glue.termination_content()
         if decision.allowed or not self.engine.enforce:
             return None
         sec_log.emit("sec.refused", "WARNING", f"refused turn: {decision.reason}", level=f"L{decision.level}",
-                     root_session_id=root, user_id=invocation_context.user_id)
+                     root_session_id=root, user_id=invocation_context.user_id, enforce=self.engine.enforce)
         return adk_glue.termination_content()
 
     async def before_model_callback(self, *, callback_context, llm_request):
@@ -173,21 +195,22 @@ class KillSwitchPlugin(_SecurityPlugin):
         spent = self.engine.note_model_call(root, callback_context.user_id)
         if spent and self.engine.enforce:
             sec_log.emit("sec.session_budget", "WARNING", f"session budget reached: {spent}",
-                         root_session_id=root, user_id=callback_context.user_id)
+                         root_session_id=root, user_id=callback_context.user_id, enforce=self.engine.enforce)
             adk_glue.end_invocation(callback_context)
             return adk_glue.text_response(f"Session budget reached ({spent}). Start a new session to continue.")
         return None
 
     async def before_tool_callback(self, *, tool, tool_args, tool_context):
-        """Tools queued in the same model response after a kill must not run."""
+        """Tools queued in the same model response after a kill must not run; L4 safe mode disables containment."""
         try:
             killed = _session_killed(self.engine, tool_context)
+            safe_mode = self.engine.check_global(tool.name)
         except Exception as error:
             return self._fail_closed("before_tool", error, tool, tool_context)
         if killed and self.engine.enforce:
             adk_glue.end_invocation(tool_context)
             return {"error": "session_terminated_by_security"}
-        return None
+        return self._enforce_tool(safe_mode, tool, tool_context, tool_args)
 
     async def after_tool_callback(self, *, tool, tool_args, tool_context, result):
         """A sub-agent was killed while this AgentTool call ran: stop the parent too."""
@@ -240,8 +263,6 @@ class PolicyGatePlugin(_SecurityPlugin):
         """Allowlists, permissions, roles, evidence and YAML rules on the arguments."""
         try:
             state = tool_context.state
-            if state.get(ROOT_SID) is None:
-                state[ROOT_SID] = tool_context.session.id  # children inherit this for correlation
             root = root_session_id(state, tool_context.session.id)
             role = state.get(ROLE) or self.engine.policy.permissions["default_role"]
             decision = self.engine.check_tool_policy(root, tool_context.user_id, tool_context.agent_name, tool.name, dict(tool_args), role)
@@ -256,19 +277,18 @@ class PolicyGatePlugin(_SecurityPlugin):
                 return None  # we blocked this call ourselves; do not score it twice
             root = root_session_id(tool_context.state, tool_context.session.id)
             decision = self.engine.check_tool_result(root, tool_context.user_id, tool_context.agent_name, tool.name, result)
-            if decision.level == 1 and self.engine.enforce:
-                self.engine.record_block(root, tool_context.user_id, decision, {"agent": tool_context.agent_name, "tool": tool.name})
-                return {"error": "tool_output_withheld", "rule_ids": decision.rule_ids,
-                        "reason": "tool output contained instructions; withheld from the model"}
-            return self._enforce_tool(decision, tool, tool_context, tool_args)
+            if decision.allowed:
+                return None
+            # Through _block_or_kill like every other refusal, so repeated withholds escalate to an L2 kill.
+            info = {"agent": tool_context.agent_name, "tool": tool.name, "hook": "after_tool"}
+            return self._block_or_kill(decision, tool_context, info, on_block=_withheld_dict, on_kill=_kill_dict)
         except Exception as error:
             return self._fail_closed("after_tool", error, tool, tool_context)
 
     async def after_model_callback(self, *, callback_context, llm_response):
-        """YAML rules on the final answer (honeytoken egress)."""
+        """YAML rules on any text the model writes (honeytoken egress), also when it rides along with a tool call:
+        on a hit the whole response, call included, is replaced by the termination response."""
         try:
-            if adk_glue.has_function_call(llm_response):
-                return None
             text = adk_glue.response_text(llm_response)
             if not text or text == adk_glue.TERMINATION_TEXT:
                 return None
@@ -333,7 +353,7 @@ class DriftJudgePlugin(_SecurityPlugin):
                 ledger.judge_cache[key] = verdict
                 sec_log.emit("sec.judge_verdict", "NOTICE", f"judge: {verdict['verdict']} for {tool.name}",
                              root_session_id=root, user_id=tool_context.user_id, agent=tool_context.agent_name,
-                             tool=tool.name, judge_verdict=verdict, risk_score=ledger.risk.total)
+                             tool=tool.name, judge_verdict=verdict, risk_score=ledger.risk.total, enforce=self.engine.enforce)
             level = {"ALLOW": 0, "BLOCK": 1, "KILL": 2}[verdict["verdict"]]
             decision = Decision(level, "llm_judge", verdict["rationale"], tags=["atlas.AML.T0054", "owasp.LLM01"], extra={"verdict": verdict})
         except Exception as error:   # a crash in the judge plumbing must not let the call through

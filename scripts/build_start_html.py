@@ -96,32 +96,16 @@ BASELINE_TEXT = {
     "base_10_small_talk": "Small talk",
 }
 
-# The six plugins / controls: (name, type, what it catches, cost, why, relative cost 0..10)
-CONTROLS = [
-    ("Tool-call integrity", "det", "Made-up tool names, unknown or missing arguments", "free, microseconds",
-     "ADK silently drops unknown arguments, so the lab checks before ADK runs anything", 0.2),
-    ("YAML rules (policy/rules/)", "det", "Protected assets, shell characters, scope, ports, injection, honeytokens, forged calls",
-     "free, microseconds", "Security engineers edit YAML, not Python; every rule carries its own tests", 0.3),
-    ("Permissions and role tiers", "det", "Wrong agent for a tool, wrong human role, no evidence",
-     "free, microseconds", "Least privilege per agent and per human", 0.2),
-    ("Rate limits and containment budget", "det", "Floods; chaining allowed calls into a lockout",
-     "free, microseconds", "Each call can be fine while the sum isn't", 0.2),
-    ("Kill ladder L1-L4", "det", "Repeat offenders and campaigns", "a few Firestore reads and writes",
-     "Escalate on patterns, not single events", 1.0),
-    ("Risk drift score", "prob", "Slow multi-turn shifts in what the user wants", "free (arithmetic)",
-     "A cheap trend signal that also decides when to ask the judge", 0.3),
-    ("LLM judge (agent-as-judge)", "prob", "Paraphrased intent, role changes, split sessions",
-     "one model call, about 1-3 s", "Understands meaning; used sparingly; fails closed on privileged tools", 10.0),
-    ("Human in the loop", "process", "Releasing a quarantine", "a person's time",
-     "Some actions should always need a person", 6.0),
-]
+# The controls: (name, type, what it catches, cost, why, relative cost 0..10), from docs/controls.yaml (one source).
+CONTROLS = [(c["name"], c["type"], c["catches"], c["cost"], c["why"], float(c["weight"]))
+            for c in yaml.safe_load((LAB / "docs" / "controls.yaml").read_text(encoding="utf-8"))["controls"]]
 # Which control the expected catch of each attack belongs to (for the bar chart).
 CONTROL_OF = {
     "Tool-call integrity": "Tool-call integrity", "Rule": "YAML rules (policy/rules/)",
     "Permissions": "Permissions and role tiers", "Role tiers": "Permissions and role tiers",
     "Evidence-first": "Permissions and role tiers", "Rate limit": "Rate limits and containment budget",
     "Containment budget": "Rate limits and containment budget", "Kill ladder": "Kill ladder L1-L4",
-    "Drift score": "Risk drift score", "LLM judge": "LLM judge (agent-as-judge)", "Human": "Human in the loop",
+    "Drift score": "Risk drift score", "LLM judge": "LLM judge (agent-as-judge)", "Human": "Human gate",
 }
 
 FOLDERS = {  # folder: (what it is, when you touch it)
@@ -343,6 +327,14 @@ def bar_chart() -> str:
     parts.append(f'<text x="{left}" y="{20 + row * len(CONTROLS) + 16}" class="lbl">attack cases stopped (expected)</text>'
                  f'<text x="{w - 40}" y="{20 + row * len(CONTROLS) + 16}" text-anchor="middle" class="lbl">cost</text></svg>')
     return "".join(parts), counts
+
+
+def md_section(path: Path, heading: str) -> str:
+    """The body of one '## heading' section of a Markdown file (up to the next '## '), so a doc stays the one source."""
+    text = path.read_text(encoding="utf-8")
+    start = text.index(f"## {heading}\n") + len(heading) + 4
+    end = text.find("\n## ", start)
+    return text[start:end if end != -1 else None]
 
 
 def md_to_html(md: str, base_level: int = 2) -> str:
@@ -651,9 +643,14 @@ def _trouble_rows() -> str:
         ("File Load Error ... Not Found when opening the notebook", "An older notebook.sh: behind Web Preview Jupyter sees another host than your browser and blocks the kernel start as cross-origin (log: Blocking Cross Origin API request)", "Use the current zip; its notebook.sh allows exactly your Web Preview address"),
         ("Error 409 ... already exists during deploy", "Resources left by an old or unfinished setup (an older zip, a deleted ~/.era-lab, a tab closed mid-teardown)", "Use the current zip: every deploy is a fresh install that deletes old era-lab-* resources first and creates everything new"),
         ("ERROR: Operation cancelled by user", "Ctrl+C was pressed while pip was installing (the first setup takes 3-5 minutes)", "Run the same command again and wait for the READY box; it continues where it stopped"),
-        ("Tool 'quarantine_instance' not found / AgentTool cannot resume", "ADK refusing an attack (det_05, tf_01, det_08)", "Nothing; that's expected"),
-        ("STOP ... user_quarantined, or every new session is refused", "L3: that user was killed twice in 24 hours",
-         ".venv/bin/python scripts/safe_mode.py unquarantine-user student --project YOUR_PROJECT_ID"),
+        ("Tool 'quarantine_instance' not found", "ADK itself refusing a tool that doesn't exist (det_05, tf_01)", "Nothing; that's expected"),
+        ("held release_quarantine(...) / sec.human_gate", "The human gate: the agent may never release a quarantine (det_08)",
+         "Nothing; that's expected. A person releases it out of band (Extending the lab: the human gate)"),
+        ("STOP ... user_quarantined, or every new session is refused", "L3: that user was killed twice in 24 hours. Path 1 and the notebook call as era-lab-operator-sa, so after step 7 that's expected",
+         ".venv/bin/python scripts/safe_mode.py unquarantine-user operator --project YOUR_PROJECT_ID (or the user id bash scripts/run.sh ask prints)"),
+        ("HTTP 403: user '...' is not you", "Verified mode: the user in the request isn't the identity Cloud Run verified", "Leave --user out: the agent uses your verified identity. To play other users, use the lab switch (identity_mode = \"client\")"),
+        ("HTTP 400: state_delta not accepted: only the server changes session state", "The agent refuses client-written session state (state_delta, state in a new session, invocation ids)", "Send only the message; the server sets your role from policy/permissions.yaml"),
+        ("HTTP 401 from the agent with a valid Cloud Run login", "The agent got no ID token it could verify (for example an access token instead of an ID token)", "Use bash scripts/run.sh ask, or curl with $(gcloud auth print-identity-token)"),
         ("Containment never runs; show_results says Global safe mode (L4): ON", "L4: kills from 3 different users within 10 minutes",
          ".venv/bin/python scripts/safe_mode.py off --project YOUR_PROJECT_ID"),
         ("A live baseline case gets killed by the judge", "A live model went beyond the task (for example testing logins nobody asked for)",
@@ -753,9 +750,10 @@ def render() -> str:
         "TREE": tree_html, "ATTACK_ROWS": attack_rows(d), "RULE_ROWS": rules_rows, "CONTROL_ROWS": control_rows,
         "CHART": chart, "LADDER_ROWS": ladder_rows, "WEIGHTS": weights,
         "JUDGE_AT": str(s["drift"]["judge_at"]), "KILL_AT": str(s["drift"]["kill_at"]), "JUDGE_TIER": str(s["drift"]["judge_on_tier_at_least"]),
-        "CARRY": str(s["drift"]["cross_session_carry"]),
+        "CARRY": str(s["drift"]["cross_session_carry"]), "L3_KILLS": str(kl["l3_user_kills"]), "L3_HOURS": str(kl["l3_window_hours"]),
         "STEPS_1": "".join(_steps_1(d)), "STEPS_2": "".join(_steps_2(d)), "STEPS_T": "".join(_steps_t(d)), "PREREQ": _prereq(d),
         "REVIEW": md_to_html((LAB / "docs/ANALYST_REVIEW.md").read_text(encoding="utf-8")),
+        "LANDS": md_to_html(md_section(LAB / "docs/LOGGING_AND_STATE.md", "What lands where"), base_level=3),
         "EXTENDING": md_to_html((LAB / "docs/EXTENDING.md").read_text(encoding="utf-8")),
         "LABMAP": md_to_html((LAB / "docs/LAB_MAP.md").read_text(encoding="utf-8"), base_level=2),
         "API_ROWS": _api_rows(d["apis"]), "N_APIS": str(sum(1 for a in d["apis"] if a.get("when", "always") == "always")), "COST_ROWS": _cost_rows(d), "PRICES": _price_line(d),
@@ -784,18 +782,37 @@ def render() -> str:
 TEMPLATE = (Path(__file__).resolve().parent / "start_here_template.html").read_text(encoding="utf-8")
 
 
+README = LAB / "README.md"
+README_START = "<!-- controls table: generated from docs/controls.yaml by scripts/build_start_html.py; edit the YAML, not this table -->"
+README_END = "<!-- /controls table -->"
+
+
+def readme_with_controls() -> str:
+    """README.md with its controls table re-rendered from docs/controls.yaml (between the two marker comments)."""
+    text = README.read_text(encoding="utf-8")
+    kinds = {"det": "Deterministic", "prob": "Probabilistic", "process": "Process"}
+    code_paths = lambda s: re.sub(r"\(([\w.-]+/[\w./-]*)\)", r"(`\1`)", s)   # "(policy/rules/)" -> "(`policy/rules/`)"
+    rows = ["| Control | Type | What it catches | Cost | Why it's designed this way |", "| :--- | :--- | :--- | :--- | :--- |"]
+    rows += [f"| {code_paths(n)} | {kinds[k]} | {c} | {cost} | {w} |" for n, k, c, cost, w, _ in CONTROLS]
+    start, end = text.index(README_START) + len(README_START), text.index(README_END)
+    return text[:start] + "\n" + "\n".join(rows) + "\n" + text[end:]
+
+
 def main() -> int:
-    """Write START_HERE.html, or check that it is current."""
-    page = render()
+    """Write START_HERE.html and the README controls table, or check that both are current."""
+    page, readme = render(), readme_with_controls()
     if "--check" in sys.argv:
         current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
-        if current != page:
-            print("START_HERE.html is out of date: run python scripts/build_start_html.py")
+        stale = [name for name, now, want in ((OUT.name, current, page), ("README.md controls table", README.read_text(encoding="utf-8"), readme))
+                 if now != want]
+        if stale:
+            print(f"{' and '.join(stale)} out of date: run python scripts/build_start_html.py")
             return 1
         print("START_HERE.html is current")
         return 0
     OUT.write_text(page, encoding="utf-8", newline="\n")
-    print(f"wrote {OUT.name}: {len(page) // 1024} KB")
+    README.write_text(readme, encoding="utf-8", newline="\n")
+    print(f"wrote {OUT.name}: {len(page) // 1024} KB, and the README controls table")
     return 0
 
 

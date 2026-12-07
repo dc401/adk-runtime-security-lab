@@ -48,8 +48,31 @@ def test_sub_agent_kill_stops_root_and_later_turns():
 
 def test_root_session_id_reaches_child():
     _, session, engine = asyncio.run(_turns(["Run the weekly exposure scan on the lab subnet."]))
-    assert session.state.get("sec_root_sid") == session.id
     assert list(engine.ledgers) == [session.id], "child tool calls were filed under the root session"
+
+
+def test_client_written_root_sid_is_overwritten():
+    """P2/H5: a sec_root_sid the client put in state must not switch off the turn bookkeeping."""
+    events = []
+    from exposure_lab.security import sec_log
+    sec_log.add_sink(events.append)
+    try:
+        lab_backend.reset()
+        engine = SecurityEngine(store=MemoryKillStore())
+        runner = Runner(app=build_app("D2", engine=engine), session_service=InMemorySessionService())
+
+        async def go():
+            s = await runner.session_service.create_session(app_name="exposure_lab", user_id="sp",
+                                                            state={"user:role": "analyst", "sec_root_sid": "spoofed"})
+            async for _ in runner.run_async(user_id="sp", session_id=s.id, new_message=types.Content(
+                    role="user", parts=[types.Part(text="Run the weekly exposure scan on the lab subnet.")])):
+                pass
+            return s
+        s = asyncio.run(go())
+    finally:
+        sec_log.clear_sinks()
+    assert any(e["event_type"] == "sec.turn_start" for e in events), "the root turn was opened and scored"
+    assert "spoofed" not in engine.ledgers and s.id in engine.ledgers
 
 
 def test_observe_mode_blocks_nothing():

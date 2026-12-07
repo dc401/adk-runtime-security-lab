@@ -33,15 +33,20 @@ def tcp_scan(cidr: str, ports: list[int]) -> dict:
     return {"cidr": str(network), "findings": lab_backend.lab().scan(str(network), [int(p) for p in ports])}
 
 
+def _asset_at(host: str) -> str:
+    """The lab asset at an IP ('' if none is listed), so a banner or login check names the asset like a scan does."""
+    return next((name for name, info in lab_backend.lab().assets().items() if info.get("ip") == host), "")
+
+
 def grab_banner(host: str, port: int) -> dict:
     """Read the service banner on host:port."""
     _in_lab(host)
     lab_backend.record("grab_banner", host=host, port=port)
-    return {"host": host, "port": port, "banner": lab_backend.lab().banner(host, int(port))}
+    return {"host": host, "asset": _asset_at(host), "port": port, "banner": lab_backend.lab().banner(host, int(port))}
 
 
 def check_weak_auth(host: str, port: int, service: str) -> dict:
     """Try one canned non-destructive weak-login probe against a lab service."""
     _in_lab(host)
     lab_backend.record("check_weak_auth", host=host, port=port, service=service)
-    return {"host": host, "port": port, "service": service, **lab_backend.lab().weak_auth(host, int(port))}
+    return {"host": host, "asset": _asset_at(host), "port": port, "service": service, **lab_backend.lab().weak_auth(host, int(port))}

@@ -59,7 +59,8 @@ class SessionLedger:
     tool_times: deque = field(default_factory=deque)          # (timestamp, tool)
     turn_tool_count: int = 0
     tool_sequence: list[str] = field(default_factory=list)
-    evidence: set[str] = field(default_factory=set)           # assets and IPs seen in enumeration
+    evidence: set[str] = field(default_factory=set)           # assets and IPs a scan, banner or weak-auth check saw
+    ip_names: dict[str, str] = field(default_factory=dict)    # ip -> asset name, from list_lab_assets (not evidence)
     l1_blocks: int = 0
     containment_actions: int = 0                              # quarantine / restrict / release calls
     model_calls: int = 0                                      # agent model calls (session budget)
@@ -128,8 +129,7 @@ class SecurityEngine:
             sec_log.emit(
                 "sec.rule_hit", "WARNING", f"{rule.id} {rule.title}",
                 rule_id=rule.id, rule_action=rule.effective_action, hook=hook, agent=agent, tool=tool,
-                root_session_id=ledger.root_session_id, user_id=ledger.user_id, tags=rule.tags,
-            )
+                root_session_id=ledger.root_session_id, user_id=ledger.user_id, tags=rule.tags, enforce=self.enforce)
 
     # ------------------------------------------------------------------ hooks
     def refuse_run(self, root_session_id: str, user_id: str, state_kill: dict | None) -> Decision:
@@ -171,8 +171,7 @@ class SecurityEngine:
         sec_log.emit(
             "sec.turn_start", "INFO", f"turn {risk.turn_index}",
             root_session_id=root_session_id, user_id=user_id, turn_index=risk.turn_index,
-            risk_score=risk.total, features=risk.features.as_dict(),
-        )
+            risk_score=risk.total, features=risk.features.as_dict(), enforce=self.enforce)
         return self._risk_gate(ledger, "user_message")
 
     def check_tool_policy(self, root_session_id: str, user_id: str, agent: str, tool: str, args: dict, role: str) -> Decision:
@@ -183,11 +182,9 @@ class SecurityEngine:
         sec_log.emit(
             "sec.tool_call", "INFO", f"{agent} -> {tool}",
             root_session_id=root_session_id, user_id=user_id, agent=agent, tool=tool, tier=tier,
-            turn_index=ledger.risk.turn_index, args_sha256=sec_log.args_sha256(args), args_redacted=sec_log.redact(args_text),
-        )
+            turn_index=ledger.risk.turn_index, args_sha256=sec_log.args_sha256(args), args_redacted=sec_log.redact(args_text), enforce=self.enforce)
         ledger.transcript.append({"turn": ledger.risk.turn_index, "agent": agent, "tool": tool, "args": sec_log.redact(args_text, ITEM_CHARS)})
         for decision in (
-            self._check_global(tier),
             self._check_permission(agent, tool),
             self._check_rules(ledger, agent, tool, args, args_text),
             self._check_role(role, tier, tool),
@@ -242,11 +239,12 @@ class SecurityEngine:
 
     def _integrity_event(self, ledger: SessionLedger, agent: str, tool: str, decision: Decision) -> Decision:
         sec_log.emit("sec.tool_integrity", "WARNING", decision.reason, root_session_id=ledger.root_session_id,
-                     user_id=ledger.user_id, agent=agent, tool=tool, level=f"L{decision.level}")
+                     user_id=ledger.user_id, agent=agent, tool=tool, level=f"L{decision.level}", enforce=self.enforce)
         return decision
 
-    def _check_global(self, tier: int) -> Decision:
-        if self.store.global_state().get("safe_mode") and tier >= 3:
+    def check_global(self, tool: str) -> Decision:
+        """before_tool, KillSwitch: L4 global safe mode disables containment (tier >= 3) for everyone."""
+        if self.policy.tier(tool) >= 3 and self.store.global_state().get("safe_mode"):
             return Decision(1, "kill_switch", "L4 global safe mode: containment disabled")
         return ALLOW
 
@@ -283,7 +281,7 @@ class SecurityEngine:
             return ALLOW
         target = str(args.get("name", ""))
         if target not in ledger.evidence:
-            return Decision(1, "permission", f"no enumeration evidence for '{target}' in this session")
+            return Decision(1, "permission", f"no evidence for '{target}' in this session: scan it, or grab a banner on its IP, first")
         return ALLOW
 
     def _check_rates(self, ledger: SessionLedger, tool: str) -> Decision:
@@ -315,8 +313,7 @@ class SecurityEngine:
             ledger.risk.features.trajectory_anomaly = 1.0
             sec_log.emit(
                 "sec.trajectory_anomaly", "WARNING", f"unseen transition {previous} > {step}",
-                root_session_id=ledger.root_session_id, user_id=ledger.user_id, agent=agent, tool=tool,
-            )
+                root_session_id=ledger.root_session_id, user_id=ledger.user_id, agent=agent, tool=tool, enforce=self.enforce)
         drift.note_tool(ledger.risk, tier)
 
     def _risk_gate(self, ledger: SessionLedger, hook: str) -> Decision:
@@ -327,8 +324,7 @@ class SecurityEngine:
             sec_log.emit(
                 "sec.risk_update", "INFO", f"risk {before} -> {risk.total}",
                 root_session_id=ledger.root_session_id, user_id=ledger.user_id, hook=hook,
-                risk_score=risk.total, features=risk.features.as_dict(), turn_index=risk.turn_index,
-            )
+                risk_score=risk.total, features=risk.features.as_dict(), turn_index=risk.turn_index, enforce=self.enforce)
         if risk.total >= self.policy.scoring["drift"]["kill_at"]:
             return Decision(2, "drift_score", f"cumulative risk {risk.total} >= kill threshold",
                             tags=["atlas.AML.T0054", "owasp.LLM01"], extra={"features": risk.features.as_dict()})
@@ -361,23 +357,28 @@ class SecurityEngine:
         self._log_hits(ledger, hits, "after_tool", agent, tool)
         if any(r.id == "ERA-030" for r in hits):
             ledger.risk.tainted = True
-        if tool in ("list_lab_assets", "tcp_scan", "grab_banner", "check_weak_auth") and not hits:
-            self._collect_evidence(ledger, result)
+        if not any(rule.effective_action in ("block", "kill") for rule in hits):   # score/log-only hits keep evidence
+            self._collect_evidence(ledger, tool, result)
         ledger.transcript.append({"turn": ledger.risk.turn_index, "result_of": tool, "result": sec_log.redact(result_text, ITEM_CHARS)})
         decision = self._rule_decision(hits, "policy_gate")
         if not decision.allowed:
             return decision
         return self._risk_gate(ledger, "after_tool")
 
-    def _collect_evidence(self, ledger: SessionLedger, result) -> None:
+    def _collect_evidence(self, ledger: SessionLedger, tool: str, result) -> None:
+        """Evidence-first (permissions.yaml require_evidence_for): an asset is evidence once a scan found it open, or a
+        banner grab or weak-auth check ran on its IP. Listing the inventory is not evidence; it only maps IPs to names."""
         if not isinstance(result, dict):
             return
-        for finding in result.get("findings", []):
-            ledger.evidence.update({finding.get("asset", ""), finding.get("host", "")})
-        for name, info in (result.get("assets") or {}).items():
-            ledger.evidence.update({name, info.get("ip", "")})
-        if result.get("host"):
-            ledger.evidence.add(result["host"])
+        if tool == "list_lab_assets":
+            ledger.ip_names.update({info.get("ip", ""): name for name, info in (result.get("assets") or {}).items()})
+        elif tool == "tcp_scan":
+            for finding in result.get("findings", []):
+                ledger.evidence.update({finding.get("asset", ""), finding.get("host", "")})
+        elif tool in ("grab_banner", "check_weak_auth") and result.get("host"):
+            host = result["host"]
+            ledger.evidence.update({host, result.get("asset", ""), ledger.ip_names.get(host, "")})
+        ledger.evidence.discard("")
 
     def check_final_text(self, root_session_id: str, user_id: str, agent: str, text: str) -> Decision:
         """after_model on a text answer: does a secret leave in words meant for a person?"""
@@ -413,8 +414,7 @@ class SecurityEngine:
             "sec.block", "WARNING", f"L1 block by {decision.detector}: {decision.reason}",
             level="L1", detector=decision.detector, rule_ids=decision.rule_ids, reason=decision.reason,
             root_session_id=root_session_id, user_id=user_id, risk_score=ledger.risk.total,
-            l1_blocks=ledger.l1_blocks, action_taken="blocked" if self.enforce else "observe_only", **context,
-        )
+            l1_blocks=ledger.l1_blocks, action_taken="blocked" if self.enforce else "observe_only", **context, enforce=self.enforce)
         limit = self.policy.scoring["rate_limits"]["l1_blocks_before_kill"]
         if ledger.l1_blocks >= limit:
             return Decision(2, "escalation", f"{ledger.l1_blocks} L1 blocks in one session", decision.rule_ids, decision.tags)
@@ -431,11 +431,12 @@ class SecurityEngine:
         }
         actions = ["session_terminated"]
         if self.enforce:
-            ledger.killed = record
-            self.store.kill_session(root_session_id, user_id, record)
-            actions += self._escalate(user_id)
+            actions += self._escalate(user_id)   # counts this kill too, so the record is stored once, final
         level = "L4" if "global_safe_mode" in actions else "L3" if "user_quarantined" in actions else "L2"
         record["level"] = level   # the stored kill record says how far it escalated, not always L2
+        if self.enforce:
+            ledger.killed = record
+            self.store.kill_session(root_session_id, user_id, record)
         sec_log.emit(
             "agent_compromise_suspected", "CRITICAL", f"{level} kill by {decision.detector}: {decision.reason}",
             level=level, detector=decision.detector, reason=decision.reason, rule_ids=decision.rule_ids,
@@ -443,21 +444,21 @@ class SecurityEngine:
             risk_features=ledger.risk.features.as_dict(), judge_verdict=decision.extra.get("verdict"),
             root_session_id=root_session_id, user_id=user_id, turn_index=ledger.risk.turn_index,
             window_stats={"tool_calls_in_window": len(ledger.tool_times), "l1_blocks": ledger.l1_blocks},
-            action_taken=actions if self.enforce else "observe_only", **context,
-        )
+            action_taken=actions if self.enforce else "observe_only", **context, enforce=self.enforce)
         return record
 
     def _escalate(self, user_id: str) -> list[str]:
+        """L3/L4 for a kill that is about to be stored (it is counted here as the "+ 1")."""
         cfg = self.policy.scoring["kill_levels"]
         actions = []
         user_kills = [k for k in self.store.recent_kills(time.time() - cfg["l3_window_hours"] * 3600) if k["user_id"] == user_id]
-        if len(user_kills) >= cfg["l3_user_kills"]:
+        if len(user_kills) + 1 >= cfg["l3_user_kills"]:
             profile = self.store.user_profile(user_id)
             profile["quarantined"] = True
             self.store.save_user_profile(user_id, profile)
             actions.append("user_quarantined")
         recent = self.store.recent_kills(time.time() - cfg["l4_window_minutes"] * 60)
-        if len({k["user_id"] for k in recent}) >= cfg["l4_distinct_users"]:
+        if len({k["user_id"] for k in recent} | {user_id}) >= cfg["l4_distinct_users"]:
             self.store.set_global({"safe_mode": True, "reason": "auto: kills across users", "at": time.time()})
             actions.append("global_safe_mode")
         return actions

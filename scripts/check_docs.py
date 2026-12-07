@@ -28,7 +28,7 @@ SKIP_PARTS = {".venv", "results", "logs", "dist", ".pytest_cache", ".terraform",
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 TICKED = re.compile(r"`([^`\s]+)`")
 PATHLIKE = re.compile(r"^[\w.\-/]+\.(py|sh|md|yaml|yml|json|tf|ipynb|html|svg|mmd|txt|example|hcl)$")
-RUN_TASK = re.compile(r"run\.sh\s+([a-z][\w-]*)")
+RUN_TASK = re.compile(r"(?<![\w-])run\.sh\s+([a-z][\w-]*)")   # not auto_run.sh
 # Files that exist only after you run something, or that each student creates for themselves.
 GENERATED = ("results/", "logs/", "dist/", ".env", "lab.auto.tfvars", "baseline.json", "evalset.json",
              "security_events.jsonl", "summary.json", "student_executed", "report.md", "report.html",

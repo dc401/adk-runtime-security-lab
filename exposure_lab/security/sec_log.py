@@ -23,10 +23,13 @@ Event types (jsonPayload.event_type):
   sec.block                WARNING   L1: one call blocked, the turn continues
   agent_compromise_suspected CRITICAL L2+: session / user / global kill
   sec.refused              WARNING   a killed session or user tried again
+  sec.human_gate           NOTICE    release_quarantine held: only a person releases (tools/containment.py)
   sec.internal_error       CRITICAL  a security hook crashed (fails closed)
+Every line also carries identity_source (verified | client_asserted | local) and principal (see server.py).
 """
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import json
 import os
@@ -39,6 +42,9 @@ _SECRET = re.compile(r"(CANARY-[a-z0-9]+-[0-9a-f]{8}|(?i:password|passwd|api[_-]
 _SINKS: list = []
 _BACKEND = {"sink": None, "loaded": False}
 CURRENT_TURN: dict[str, int] = {}
+# Who is calling, set per request by server.py's guard: identity_source verified | client_asserted, and the verified
+# principal (email). In-process runs (harness, evals, notebook) have no HTTP caller: identity_source "local".
+IDENTITY: contextvars.ContextVar[dict] = contextvars.ContextVar("sec_identity", default={"identity_source": "local", "principal": ""})
 SEVERITY_ORDER = {"DEBUG": 0, "INFO": 1, "NOTICE": 2, "WARNING": 3, "ERROR": 4, "CRITICAL": 5}   # root_session_id -> turn, so every line can be filed by turn
 
 
@@ -110,7 +116,9 @@ def emit(event_type: str, severity: str, message: str, **fields) -> dict:
         "event_type": event_type,
         "ts": round(time.time(), 3),
         "app": "exposure_lab",
-        "enforce": os.environ.get("SEC_ENFORCE", "1") != "0",
+        # The engine passes its own enforce flag (observe mode is an engine setting); the env is only the fallback.
+        "enforce": fields.pop("enforce") if "enforce" in fields else os.environ.get("SEC_ENFORCE", "1") != "0",
+        **IDENTITY.get(),
         # Set by the simulation runner so its lines can be told apart from the live agent's.
         **({"sim_run_id": os.environ["SEC_SIM_RUN_ID"]} if os.environ.get("SEC_SIM_RUN_ID") else {}),
         **fields,
