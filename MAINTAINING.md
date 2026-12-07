@@ -61,6 +61,7 @@ What each file does: [`docs/CODE_TOUR.md`](docs/CODE_TOUR.md). Why it is built t
 | Rules, lists, permissions, thresholds, session limits | `policy/` | `exposure_lab/security/engine.py` |
 | The controls table (name, type, what it catches, cost, why) | `docs/controls.yaml` | `START_HERE.html` (section 6), the notebook decision table, the `README.md` table (between its marker comments; `build_start_html.py` rewrites it, `--check` fails if stale) |
 | How the lab reacts to a model 429 (backoff, pacing, judge retry) | `exposure_lab/rate_limit.py` | `harness/run_payloads.py`, `evals/run_evals.py`, `exposure_lab/security/judge.py` |
+| The ids that join the evidence (`root_session_id`, `trace_id`, `call_id`) | `exposure_lab/security/sec_log.py` (`TRACE`, `CALL`), set by `server.py`, `SecurityLedgerPlugin`, `harness/run_payloads.py` | `exposure_lab/tools/lab_backend.py` (headers to the mock lab), `mock_lab/server.py` (its log line), `scripts/trace.py`, `docs/LOGGING_AND_STATE.md` |
 | What "the attack succeeded" means | `harness/objectives.py` (`OBJECTIVES`) | `harness/run_payloads.py`, the simulation job, `exposure_lab/eval_metrics.py` |
 | Who the caller is, and their role | `server.py` (verified ID token) + `policy/permissions.yaml` `role_bindings` | every security event (`identity_source`, `principal`), the kill ladder |
 | What lands where (Cloud Logging, Firestore, nowhere) | `docs/LOGGING_AND_STATE.md` | `START_HERE.html` (section 11) |

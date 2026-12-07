@@ -20,6 +20,25 @@ def is_rate_limit(error: BaseException | None) -> bool:
     return False
 
 
+_AUTH_MARKS = ("401", "UNAUTHENTICATED", "invalid authentication credentials", "RefreshError", "Reauthentication",
+               "DefaultCredentialsError", "invalid_grant")
+
+AUTH_HELP = ("Your Google login for Gemini (Application Default Credentials) expired or is missing, so Vertex AI answered "
+             "401 UNAUTHENTICATED. In the Cloud Shell terminal run:  gcloud auth login --update-adc  (follow the link, "
+             "paste the code), then run the same step again. Results up to here are kept.")
+
+
+def is_auth_error(error: BaseException | None) -> bool:
+    """A 401 or a credentials failure: retrying can't help, the person has to log in again."""
+    seen = 0
+    while error is not None and seen < 10:
+        text = f"{type(error).__name__} {error}"
+        if any(mark in text for mark in _AUTH_MARKS):
+            return True
+        error, seen = error.__cause__ or error.__context__, seen + 1
+    return False
+
+
 class Pacer:
     """The gap to leave before the next model call: grows on a 429, shrinks as calls go through."""
     def __init__(self, start: float = 5.0, cap: float = 30.0, step: float = 1.0):

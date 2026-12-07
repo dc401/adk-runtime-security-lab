@@ -42,6 +42,17 @@ The deployed agent trusts only the caller Cloud Run verified: your user id comes
 role from `policy/permissions.yaml`, so the kill ladder counts real people. A lab switch (`identity_mode = "client"`)
 lets one person play several users for the multi-user demos.
 
+## Try your own prompts and analyze them
+Once the lab is deployed (either path), send the deployed agent any message and follow it end to end:
+```bash
+bash scripts/run.sh ask "your own message here" --session t1   # what the agent did, and what stopped it
+bash scripts/run.sh trace --session t1                         # the request, each tool call, the mock lab's answer, the verdict
+```
+Then open the Cloud Monitoring dashboard **era-lab runtime security** (kills, blocks, judge verdicts and the mock lab's
+calls over time) and the Logs Explorer queries in `START_HERE.html` section 11. Each message is a live Gemini call
+(about a cent). How to read the output, prompts to start from, and what to do when the kill ladder quarantines you:
+`START_HERE.html`, section 10, *Try your own prompts*.
+
 ## Documentation map
 | Document | Read it when |
 | --- | --- |

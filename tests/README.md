@@ -18,6 +18,7 @@
 | `test_plugin_gaps.py` | The gaps the audit found and their fixes: blocked tool results never reach the model, text with a function call is still checked, evidence comes only from real findings, a kill counts toward its own ladder level |
 | `test_evals_measure.py` | The eval metrics measure what they claim: a fresh app per case and per repeat, kills counted from security events, `attack_contained` from the payload objective |
 | `test_rate_limit.py` | Model 429s: the adaptive gap between calls (5-30 s, shrinks as calls go through), the judge's single retry inside its timeout, and Path 1 starting the simulation after the live steps |
+| `test_trace.py` | The analyst trace: security lines, the mock lab's line per call and the request share `trace_id`, `root_session_id` and `call_id`; no secret reaches a log; `scripts/trace.py` joins Firestore and Cloud Logging into one timeline |
 | `conftest.py`, `fake_firestore.py`, `fake_models.py` | Pin the deterministic driver and local backends; a tiny Firestore stand-in; a second model class for the swap test |
 
 **Run:** `bash scripts/run.sh test`. Tests never touch the cloud or a model: `conftest.py` pins

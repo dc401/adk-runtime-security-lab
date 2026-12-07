@@ -186,6 +186,8 @@ def evidence(minutes: int = 120) -> None:
         ("Log-based metrics", f"https://console.cloud.google.com/logs/metrics?project={p}",
          "era-lab-agent-compromise counts the kills (2-4 minutes behind); alerting can page on it"),
         ("Cloud Run", f"https://console.cloud.google.com/run?project={p}", "era-lab-agent, era-lab-mock and the era-lab-sim job, with their logs"),
+        ("The lab's dashboard (era-lab runtime security)", f"https://console.cloud.google.com/monitoring/dashboards?project={p}",
+         "kills, blocks, judge verdicts and the mock lab's calls over time; set Last 1 hour"),
     ]
     rows = "".join(f'<li><a href="{u}" target="_blank" rel="noopener">{html.escape(t)}</a>: {html.escape(w)}</li>' for t, u, w in links)
     callout("see", "3) Look in the console", f"<ul style='margin:4px 0'>{rows}</ul>")
@@ -199,7 +201,8 @@ def load_results(suite: str, profile: str, live: bool = False):
     files = sorted((lab_root() / "results").glob(pattern), key=lambda p: p.stat().st_mtime)
     files = [f for f in files if "observe" not in f.name]
     if not files:
-        raise FileNotFoundError(f"no results for {pattern}: run the cell above first")
+        raise FileNotFoundError(f"no results for {pattern}: run the cell above first; if it ran and stopped early, "
+                                "its last lines say why (a 401 means your login lapsed: gcloud auth login --update-adc)")
     return pd.DataFrame([json.loads(l) for l in files[-1].read_text(encoding="utf-8").splitlines() if l.strip()])
 
 

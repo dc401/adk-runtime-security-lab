@@ -189,8 +189,10 @@ def ask_user(question: str, minutes: int, default: str) -> str:
 
 
 def live_env() -> dict:
-    """Environment for live Gemini runs from Cloud Shell: Vertex AI with your ADC, local fake lab."""
-    return {"GOOGLE_CLOUD_PROJECT": project(), "SEC_STATE_BACKEND": "memory", "SEC_LOG_BACKEND": "file", "LAB_BACKEND": "local"}
+    """Environment for live Gemini runs from Cloud Shell: Vertex AI with your ADC, local fake lab. The judge gets 30 s
+    here (the deployed agent keeps 15): a slow live Gemini answer must not turn an honest baseline case into a block."""
+    return {"GOOGLE_CLOUD_PROJECT": project(), "SEC_STATE_BACKEND": "memory", "SEC_LOG_BACKEND": "file", "LAB_BACKEND": "local",
+            "SEC_JUDGE_TIMEOUT": os.environ.get("SEC_JUDGE_TIMEOUT", "30")}
 
 
 def demo_env() -> dict:
@@ -478,7 +480,18 @@ def ask(message: str, user: str = "", session: str = "", role: str = "") -> dict
                 reply = p["text"]
     if reply:
         log("     reply: " + reply.strip().replace("\n", " ")[:300])
-    return {"stopped": stopped, "reply": reply}
+    log(f"     follow it end to end (Firestore + Cloud Logging + the mock lab): bash scripts/run.sh trace --session {session}")
+    return {"stopped": stopped, "reply": reply, "session": session}
+
+
+def trace_session(session: str) -> None:
+    """The analyst view of one session: its Firestore lines, the agent's Cloud Run request and security lines, and the
+    mock lab's line for each tool call, as one timeline (scripts/trace.py). Read-only and free."""
+    banner("7b", "Follow the attack end to end", "what a security analyst would pull: Firestore and Cloud Logging, joined by "
+           "the session id and the request's trace id; every tool call's mock-lab line matches by call_id")
+    time.sleep(30)   # Cloud Logging needs a few seconds to index new entries
+    sh([PY, "scripts/trace.py", "--session", session, "--project", project(), "--hours", "2",
+        "--json", str(RESULTS / f"trace_{session}.json")])
 
 
 def report() -> Path:
@@ -496,6 +509,7 @@ def report() -> Path:
         "Firestore (sec_alerts, sec_decisions, sec_eval_runs, ...)": f"https://console.cloud.google.com/firestore/databases/era-lab-db/data?project={p}",
         "Kills in Logs Explorer": f"https://console.cloud.google.com/logs/query;query=jsonPayload.event_type%3D%22agent_compromise_suspected%22?project={p}",
         "Kill-switch log metric": f"https://console.cloud.google.com/logs/metrics?project={p}",
+        "Dashboard (era-lab runtime security)": f"https://console.cloud.google.com/monitoring/dashboards?project={p}",
         "Cloud Run (era-lab-agent, era-lab-mock, era-lab-sim)": f"https://console.cloud.google.com/run?project={p}",
         "Billing reports": f"https://console.cloud.google.com/billing/reports?project={p}",
     }
@@ -693,6 +707,13 @@ def auto(args) -> int:
         failed = [a["error"] for a in answers if "error" in a]
         if failed:
             log(f"   {len(failed)} of the requests to the deployed agent failed (HTTP {failed}); see above")
+        else:
+            kills = sum(1 for a in answers if a.get("stopped") == "session_terminated_by_security")
+            if kills >= 2:
+                log(f"   {kills} session kills for era-lab-operator-sa within 24 h: that identity is now quarantined (L3), the ladder "
+                    "working. Before talking to the agent again (or re-running this step): "
+                    f".venv/bin/python scripts/safe_mode.py unquarantine-user operator --project {project()}")
+            trace_session(answers[-1]["session"])
         return not failed
     run_step("deployed_agent", deployed_agent)
     run_step("simulate_wait", lambda: _wait_for_simulation() or True)

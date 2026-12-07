@@ -124,3 +124,18 @@ def test_path1_starts_the_simulation_after_the_live_steps():
     source = path.read_text(encoding="utf-8")
     body = source[source.index("def auto("):]
     assert body.index('run_step("evals"') < body.index('run_step("simulate_start"') < body.index('run_step("deployed_agent"')
+
+
+def test_auth_error_is_spotted_through_wrappers():
+    from exposure_lab.rate_limit import is_auth_error, is_rate_limit
+    inner = Exception("401 UNAUTHENTICATED. Request had invalid authentication credentials.")
+    try:
+        try:
+            raise inner
+        except Exception as e:
+            raise RuntimeError("node failed") from e
+    except RuntimeError as outer:
+        assert is_auth_error(outer)
+        assert not is_rate_limit(outer)
+    assert not is_auth_error(Exception("429 RESOURCE_EXHAUSTED"))
+    assert not is_auth_error(None)

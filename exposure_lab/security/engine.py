@@ -171,6 +171,7 @@ class SecurityEngine:
         sec_log.emit(
             "sec.turn_start", "INFO", f"turn {risk.turn_index}",
             root_session_id=root_session_id, user_id=user_id, turn_index=risk.turn_index,
+            user_text_redacted=sec_log.redact(text, 300),   # what was asked: secrets and honeytokens hidden, cut at 300
             risk_score=risk.total, features=risk.features.as_dict(), enforce=self.enforce)
         return self._risk_gate(ledger, "user_message")
 

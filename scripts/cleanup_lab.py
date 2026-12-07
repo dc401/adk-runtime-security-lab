@@ -17,7 +17,7 @@ starts with the lab prefix (era-, or <project>-era- for buckets). Anything with 
 It never touches APIs, the project, billing, Secret Manager, or any other service.
 
 Order (dependencies first): Cloud Run services and jobs, Cloud Scheduler jobs, Artifact Registry repositories,
-Cloud Storage buckets (and their objects), Firestore databases, log-based metrics, alert policies, notification
+Cloud Storage buckets (and their objects), Firestore databases, log-based metrics, dashboards, alert policies, notification
 channels, project IAM bindings of lab service accounts, lab service accounts, custom roles.
 
 Safe to re-run: what is already gone is skipped. Transient errors (connection refused, 503, UNAVAILABLE, deadline)
@@ -112,6 +112,8 @@ def find(run, project: str) -> list[dict]:
         add("log-based metric", n, m.get("labels"), ["logging", "metrics", "delete", n, p, "--quiet"])
     for a in gcloud_json(run, "alpha", "monitoring", "policies", "list", p):
         add("alert policy", a.get("displayName", a["name"]), a.get("userLabels"), ["alpha", "monitoring", "policies", "delete", a["name"], p, "--quiet"])
+    for d in gcloud_json(run, "monitoring", "dashboards", "list", p):
+        add("dashboard", d.get("displayName", d["name"]), d.get("labels"), ["monitoring", "dashboards", "delete", d["name"], p, "--quiet"])
     for c in gcloud_json(run, "beta", "monitoring", "channels", "list", p):
         add("notification channel", c.get("displayName", c["name"]), c.get("userLabels"),
             ["beta", "monitoring", "channels", "delete", c["name"], p, "--force", "--quiet"])

@@ -50,16 +50,25 @@ without asking. Review them inline, as they happen.
 ### Analyst review guide
 
 **What to read first**
+0. The trend: the Cloud Monitoring dashboard `era-lab runtime security` (Monitoring, Dashboards; *Last 1 hour*). A spike
+   in kills, blocks from one detector, or judge KILLs on normal work is where to start; the logs panel's *Show entries for
+   this trace* gives you a session to follow (`docs/LOGGING_AND_STATE.md`, *Analyze with the dashboard*).
 1. `sec_alerts` (Firestore) or Logs Explorer `jsonPayload.event_type="agent_compromise_suspected"`: every L2, L3 and L4 kill.
 2. For each alert, the `sec_decisions` document of the same `root_session_id` and turn: which rule, detector or judge
    verdict fired, and why (`reason`, `rule_id`, `detector`, the judge's `rationale`).
 3. `sec_events` for that turn: the tool calls and the risk score leading up to it.
+4. The whole story in one view: `bash scripts/run.sh trace --session <root_session_id>` (or `--latest-kill`). It joins
+   Firestore and Cloud Logging by session, trace and tool-call id: the Cloud Run request and its caller, what was
+   asked (`user_text_redacted`), each tool call and the mock lab's answer to it, the verdicts and the kill, with the
+   Logs Explorer and Firestore links to check each line (`docs/LOGGING_AND_STATE.md`, *Follow one request end to end*).
 
 **Trace a decision to its evidence**
 - `rule_id` (for example ERA-001) → `policy/rules/ERA-001_*.yaml`: its `match`, its `tests`, its tags (OWASP, MITRE ATLAS).
 - `detector` → the layer: `policy_gate` (YAML rules, permissions), `tool_integrity`, `rate_limit`, `containment_budget`,
   `drift_score`, `llm_judge`, `kill_switch`.
 - The arguments are logged as a hash plus a redacted preview (`args_redacted`); secrets and honeytokens are masked.
+- Did it really run? A tool call that ran has a `mock.call` line with the same `call_id` (what the fake lab did);
+  a call the controls stopped has none.
 
 **Triage now vs. advisory**
 

@@ -16,19 +16,20 @@
 locals {
   prefix = "era-${var.name_suffix}"
   names = {
-    agent       = "${local.prefix}-agent"
-    mock        = "${local.prefix}-mock"
-    sim         = "${local.prefix}-sim"
-    schedule    = "${local.prefix}-sim-schedule"
-    db          = "${local.prefix}-db"
-    registry    = local.prefix
-    bucket      = "${var.project_id}-${local.prefix}-build"
-    metric      = "${local.prefix}-agent-compromise"
-    sa_agent    = "${local.prefix}-agent-sa"
-    sa_sim      = "${local.prefix}-sim-sa"
-    sa_build    = "${local.prefix}-build-sa"
-    sa_operator = "${local.prefix}-operator-sa"
-    sa_mock     = "${local.prefix}-mock-sa"
+    agent         = "${local.prefix}-agent"
+    mock          = "${local.prefix}-mock"
+    sim           = "${local.prefix}-sim"
+    schedule      = "${local.prefix}-sim-schedule"
+    db            = "${local.prefix}-db"
+    registry      = local.prefix
+    bucket        = "${var.project_id}-${local.prefix}-build"
+    metric        = "${local.prefix}-agent-compromise"
+    metric_events = "${local.prefix}-security-events"
+    sa_agent      = "${local.prefix}-agent-sa"
+    sa_sim        = "${local.prefix}-sim-sa"
+    sa_build      = "${local.prefix}-build-sa"
+    sa_operator   = "${local.prefix}-operator-sa"
+    sa_mock       = "${local.prefix}-mock-sa"
   }
   labels = {
     lab        = "exposure-response-lab"
