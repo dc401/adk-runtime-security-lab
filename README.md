@@ -75,7 +75,7 @@ calls over time) and the Logs Explorer queries in `START_HERE.html` section 11. 
 | [`infra/README.md`](infra/README.md) | The Terraform reference (variables, identities, teardown) |
 | `README.md` in each folder | One page on what's in that folder and how to change it |
 
-Maintainers: `python scripts/make_bundle.py` builds the student zip, `dist/adk-runtime-security-lab.zip`.
+Maintainers: `python scripts/make_bundle.py` builds the student zip in `dist/`; copy it to the repo root (the copy students download) and commit it with every change.
 
 
 [![Watch the Exposure Response Lab overview video](https://github.com/dc401/adk-runtime-security-lab/blob/main/notebook-preview.png?raw=true)](https://youtu.be/nY7npFdeYhQ)
