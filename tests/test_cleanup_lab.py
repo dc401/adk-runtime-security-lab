@@ -102,6 +102,11 @@ def test_dry_run_changes_nothing():
     assert cloud.deleted == []
 
 
+def test_fail_if_found_reports_leftovers_in_the_exit_code():
+    assert cleanup_lab.main(["--project", P, "--fail-if-found"], run=full_lab(), out=_quiet) == 1
+    assert cleanup_lab.main(["--project", P, "--fail-if-found"], run=FakeCloud(services=[("billing-api", {})]), out=_quiet) == 0
+
+
 def test_execute_deletes_only_lab_resources_and_reports_nothing_left():
     cloud = full_lab()
     lines = []

@@ -699,9 +699,11 @@ bash scripts/cleanup_lab.sh [--execute]   # only if teardown fails: delete by la
 The cells below run exactly these (`H.lab("teardown")` is `scripts/lab.py teardown`, which `teardown.sh` calls).
 
 Teardown runs `terraform destroy` on everything the lab created: the three Cloud Run resources, Firestore **and all its
-`sec_*` data**, the five service accounts and every grant, the registry and its images, the build bucket, the log metrics, the dashboard
-and the alert. It first checks the plan and **refuses** if it would destroy anything the lab never manages; it retries
-network blips and ends with a **"what remains"** report. Wait about 5 minutes before deploying again (Firestore reuses a database name only then).
+`sec_*` data**, the five service accounts and every grant, the registry and its images, the build bucket, the log metrics and the dashboard
+(plus, if you turned them on in `infra/lab.auto.tfvars`, the email alert and its channel, the simulation schedule and the
+budget). It first checks the plan and **refuses** if it would destroy anything the lab never manages; it retries
+network blips and ends with a **"what remains"** report. It also refuses while a deploy is still running (wait for the
+Part 7 deploy cell to finish). Run it twice and the second run simply reports that nothing is left. Wait about 5 minutes before deploying again (Firestore reuses a database name only then).
 
 | What stays | For how long / cost | Remove it with |
 | --- | --- | --- |

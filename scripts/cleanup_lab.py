@@ -5,6 +5,7 @@
   python scripts/cleanup_lab.py --execute --yes PROJECT_ID   # unattended (Path 1 teardown fallback)
   python scripts/cleanup_lab.py --reset-local-state  # also back up and remove local Terraform state and lock files
   python scripts/cleanup_lab.py --purge-logs [--execute]   # also delete log names that only the lab wrote to
+  python scripts/cleanup_lab.py --fail-if-found      # dry run that exits 1 when anything of the lab is left
 
 What stays after a teardown, by design: log entries already written to the project's _Default bucket (deleted when
 its retention ends, 30 days by default; audit logs in _Required stay 400 days and can't be deleted), and the enabled
@@ -296,6 +297,7 @@ def main(argv=None, run=gcloud, ask=input, sleep=time.sleep, out=print) -> int:
     ap.add_argument("--reset-local-state", action="store_true", help="back up and remove local Terraform state and locks")
     ap.add_argument("--purge-logs", action="store_true", help="also delete log names only the lab wrote to (with --execute)")
     ap.add_argument("--logs-only", action="store_true", help="with --purge-logs --execute: delete only the log names, no resources")
+    ap.add_argument("--fail-if-found", action="store_true", help="dry run: exit 1 if any lab resource exists (teardown's check)")
     args = ap.parse_args(argv)
     project = args.project or (run("config", "get-value", "project")[1].strip().splitlines() or [""])[-1]
     if not project:
@@ -320,7 +322,7 @@ def main(argv=None, run=gcloud, ask=input, sleep=time.sleep, out=print) -> int:
         purge_logs(run, project, args.execute, out)
     if not args.execute:
         remains_report(mine, out)
-        return 0
+        return 1 if args.fail_if_found and mine else 0
     left, _ = lab_resources(run, project)
     remains_report(left, out)
     if mine and not left:

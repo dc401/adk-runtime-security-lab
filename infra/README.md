@@ -47,10 +47,15 @@ See [`../MAINTAINING.md`](../MAINTAINING.md#names-labels-and-where-the-state-liv
 `scripts/lab.py teardown` runs `terraform plan -destroy` first and **aborts** if the plan contains a resource type the lab
 never manages (a project, folder, organization or secret). Then it asks you to type `teardown`, retries network blips
 up to 5 times, and prints the "what remains" report (`scripts/cleanup_lab.py`, which finds the lab by label and name).
+It refuses while a deploy is still running (the notebook runs Part 7's deploy in the background), and with no Terraform
+state it checks the project by label and name instead: nothing left counts as done.
 
 - **Removed:** the three Cloud Run resources, Firestore and all `sec_*` data, the five service accounts and every grant, the
-  Artifact Registry repo and its images, the build-source bucket (`force_destroy`), the two log metrics and the dashboard, the alert policy and its
-  channel, the optional budget.
+  Artifact Registry repo and its images, the build-source bucket (`force_destroy`), the two log metrics and the dashboard, the optional alert policy and its
+  channel, the optional simulation schedule, the optional budget.
+- **The label cleanup (`cleanup_lab.sh --execute`) is narrower:** it never touches billing, so an optional budget stays (delete it
+  under Billing → Budgets & alerts), and it removes only the grants of lab service accounts, so `student_viewers`' project
+  roles stay (remove them under IAM). A normal teardown removes both.
 - **Stays, by design:** enabled APIs (free; other workloads may use them). The lab uses no API key and no secret.
 - **Logs:** the lab creates no log bucket and no sink. Entries go to the project's `_Default` bucket (30 days by default,
   first 50 GiB/project/month free); audit logs go to `_Required` (400 days, free, can't be deleted). `--purge-logs` deletes
