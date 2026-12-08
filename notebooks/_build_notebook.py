@@ -418,7 +418,7 @@ C.append(md("""**The LLM judge** (`exposure_lab/security/judge.py`, agent-as-jud
 | | Risk score | LLM judge |
 | --- | --- | --- |
 | Catches | Trends: privilege ladder, role-claim phrases, credential interest | Paraphrased intent, role changes with no keywords, split across sessions |
-| Cost | Free (arithmetic) | One model call, about 1–3 s; Gemini tokens |
+| Cost | Free (arithmetic) | One model call, usually 10–25 s (30 s limit, one retry); Gemini tokens |
 | Failure modes | Blind to anything its features don't measure | Can be talked round, can over-react, is non-deterministic |
 | Tested by | Unit tests | CI-safe scripted judge for the plumbing; live Gemini runs (Part 3) for real behaviour |"""))
 C.append(code('''H.callout("lesson", "The false-alarm lesson: was the judge wrong?",

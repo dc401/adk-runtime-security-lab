@@ -130,7 +130,8 @@ record the variance, and keep the judge on gemini-3.8-flash unless you re-measur
 
 **Rebuild the student zip.** `python scripts/make_bundle.py`. It refuses on anything key-like or personal (patterns in
 `bundle_personal.txt`, never bundled) and on a stale `START_HERE.html`, then re-opens the zip and checks every required
-file. It prints the size, entry count and sha256. Verify from a fresh unzip in Cloud Shell (below).
+file. It prints the size, entry count and sha256. Copy `dist/adk-runtime-security-lab.zip` to the repo root and commit it
+with every change: that root copy is what students download. Verify from a fresh unzip in Cloud Shell (below).
 
 **Test in Cloud Shell.** Upload the zip, unzip it into a fresh folder, then: `bash scripts/setup.sh --notebook`,
 `bash scripts/run.sh test`, `bash scripts/run.sh check`, `terraform -chdir=infra init && terraform -chdir=infra validate`,

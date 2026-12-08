@@ -598,6 +598,19 @@
       "final_url": "https://developer.hashicorp.com/terraform/install",
       "title": "Install | Terraform | HashiCorp Developer",
       "last_checked": "2026-12-01"
+    },
+    {
+      "concept": "Lab",
+      "url": "https://github.com/dc401/adk-runtime-security-lab/raw/main/adk-runtime-security-lab.zip",
+      "text": "The student zip, latest build of main",
+      "expect": [],
+      "manual": true,
+      "status": "manual check",
+      "http": 200,
+      "final_url": "https://raw.githubusercontent.com/dc401/adk-runtime-security-lab/main/adk-runtime-security-lab.zip",
+      "title": "",
+      "last_checked": "2026-12-08",
+      "note": "the lab's own download (a zip, no page text to match); checked 200 on 2026-12-08"
     }
   ]
 }
