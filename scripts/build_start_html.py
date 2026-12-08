@@ -469,7 +469,8 @@ def _steps_1(d: dict) -> list[str]:
     S = _steps_shell("p", F)
     S += [
         step("p3", "Run everything with one command",
-             f"<p>About {p1['minutes'] or 60} minutes. It narrates every step (what and <em>why</em>), logs to <code>~/.era-lab/run.log</code>. "
+             f"<p>About {p1['minutes'] or 60}-{2 * (p1['minutes'] or 60)} minutes, the cloud simulation included (live Gemini speed varies; "
+             "429s are waited out and retried, never counted as failures). It narrates every step (what and <em>why</em>), logs to <code>~/.era-lab/run.log</code>. "
              "The run itself is <strong>detached</strong>: closing the tab or losing the connection doesn't stop it; this terminal only follows its log "
              "(Ctrl+C stops following, not the run). Come back any time: <code>bash scripts/status.sh</code> shows the step, the time and the cost so far, "
              "and <code>bash scripts/auto_run.sh</code> follows it again or resumes where it stopped. If Cloud Shell shuts its machine down after a long "
@@ -541,9 +542,9 @@ def _steps_2(d: dict) -> list[str]:
                     "==================================================================================")),
         step("n4", "The input cell and the setup cell",
              "<p>The input cell holds the only values you set: <code>MODEL</code> (<code>gemini-3.8-flash</code>; <code>gemini-3.1-flash-lite</code> is cheaper), "
-             "<code>MAX_COST_USD</code> (the spend guard), <code>REPEAT</code> (3 gives pass rates) and <code>RUN_DEPLOY</code> (<code>True</code>: Part 7 deploys to Cloud Run and Part 9 deletes it; <code>False</code> previews only) and <code>RUN_SIMULATION</code> (<code>False</code>: skip the 32-minute cloud simulation), "
+             "<code>MAX_COST_USD</code> (the spend guard), <code>REPEAT</code> (3 gives pass rates) and <code>RUN_DEPLOY</code> (<code>True</code>: Part 7 deploys to Cloud Run and Part 9 deletes it; <code>False</code> previews only) and <code>RUN_SIMULATION</code> (<code>False</code>: skip the cloud simulation, 32-80 minutes), "
              "<code>RUN_TEARDOWN</code> (<code>True</code>: Part 9 deletes the lab so a Run All never leaves it billing; <code>False</code> keeps it up until you run <code>bash scripts/run.sh teardown</code>) "
-             "and <code>QUICK_CHECK</code> (<code>False</code>: the full workshop; <code>True</code>: re-check the lab after a change in about 30-45 minutes and $0.35 by skipping Part 3's live suites, then Run All). "
+             "and <code>QUICK_CHECK</code> (<code>False</code>: the full workshop; <code>True</code>: re-check the lab after a change in about 30-60 minutes and $0.35 by skipping Part 3's live suites, then Run All). "
              "The setup cell reads your project from gcloud and checks your login. To jump to a part, open View, Table of Contents (Ctrl+Shift+K).</p>"),
         step("n5", "Parts 0-6: learn each layer, then attack it live",
              f"<p>Bootstrap; the CI-safe checks ({d['tests']} tests) and the control demos (free); the {n_base} baseline cases and {n_att} attacks on live Gemini, "
@@ -693,13 +694,13 @@ def _cost_rows(d: dict) -> str:
     m = d["measured"]
     names = {"baseline": "Live baseline", "attacks": "Live attacks", "evals": "ADK evals (live)", "simulation": "Cloud simulation job (live)",
              "deployed_agent": "Deployed agent (3 requests)"}
-    rows = [f"<tr><td>{E(names[k])}</td><td>{v['cases']}</td><td>{v['model_calls']}</td><td>${v['usd']:.2f}</td><td>{v['minutes']} min</td></tr>"
+    rows = [f"<tr><td>{E(names[k])}</td><td>{v['cases']}</td><td>{v['model_calls']}</td><td>${v['usd']:.2f}</td><td>{v['minutes']}-{round(v['minutes'] * 2.5)} min</td></tr>"
             for k, v in m["suites"].items()]
     p1, p2 = m["paths"]["path1"], m["paths"]["path2"]
     rows.append(f"<tr class=\"total\"><td><strong>Path 1</strong> (everything once)</td><td></td><td></td><td><strong>${p1['usd']:.2f}</strong> "
-                f"(upper bound ${p1['upper_bound_usd']:.2f})</td><td>{p1['minutes']} min</td></tr>")
-    rows.append(f"<tr class=\"total\"><td><strong>Path 2</strong> (every cell once, with deploy)</td><td></td><td></td><td><strong>${p2['usd']:.2f}</strong> "
-                f"(upper bound ${p2['upper_bound_usd']:.2f})</td><td>{p2['minutes']} min</td></tr>")
+                f"(upper bound ${p1['upper_bound_usd']:.2f})</td><td>{p1['minutes']}-{2 * p1['minutes']} min</td></tr>")
+    rows.append(f"<tr class=\"total\"><td><strong>Path 2</strong> (every cell once, with the deploy and the simulation)</td><td></td><td></td><td><strong>${p2['usd']:.2f}</strong> "
+                f"(upper bound ${p2['upper_bound_usd']:.2f})</td><td>{p2['minutes']}-{2 * p2['minutes']} min</td></tr>")
     return "".join(rows)
 
 
@@ -778,7 +779,7 @@ def render() -> str:
         "LABMAP": md_to_html((LAB / "docs/LAB_MAP.md").read_text(encoding="utf-8"), base_level=2),
         "API_ROWS": _api_rows(d["apis"]), "N_APIS": str(sum(1 for a in d["apis"] if a.get("when", "always") == "always")), "COST_ROWS": _cost_rows(d), "PRICES": _price_line(d),
         "MEASURED": E(str(m["measured"])), "BUDGET": str(m["recommended_budget_usd"]), "PER_CASE": f"{m['per_case_usd']:.3f}",
-        "P1_MIN": str(m["paths"]["path1"]["minutes"] or 60), "P1_USD": f"{m['paths']['path1']['usd']:.2f}",
+        "P1_MIN": f'{m["paths"]["path1"]["minutes"] or 60}-{2 * (m["paths"]["path1"]["minutes"] or 60)}', "P1_USD": f"{m['paths']['path1']['usd']:.2f}",
         "P2_USD": f"{m['paths']['path2']['usd']:.2f}",
         "CONSOLE": console_html, "TROUBLE_ROWS": trouble_rows, "GLOSSARY": glossary,
         "T_PLUGIN": term("Plugin", "plugins"), "T_JUDGE": term("LLM judge"), "T_DRIFT": term("Drift score", "drift score"),

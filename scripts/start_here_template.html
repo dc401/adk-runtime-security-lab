@@ -473,7 +473,7 @@ bash scripts/cleanup_lab.sh --execute  # deletes; type the project id to confirm
 <section id="costs" aria-labelledby="h-costs">
   <h2 id="h-costs">13. Costs</h2>
   <p>You pay a little for Gemini tokens; everything else scales to zero and fits the free tiers at lab scale. New Google Cloud projects usually come with free credits.
-  Measured {{MEASURED}} on <code>gemini-3.8-flash</code> (the lab's own estimates from token counts; the bill is the source of truth):</p>
+  Measured {{MEASURED}} on <code>gemini-3.8-flash</code> (the lab's own estimates from token counts; the bill is the source of truth). The time is a range: the low end was measured on a good day, and a slow live Gemini, judge timeouts and 429 backoffs can stretch it to the high end:</p>
   <div class="tablewrap"><table><thead><tr><th scope="col">Run</th><th scope="col">Cases</th><th scope="col">Model calls</th><th scope="col">Est. cost</th><th scope="col">Time</th></tr></thead><tbody>{{COST_ROWS}}</tbody></table></div>
   <p><strong>Recommended budget per student: ${{BUDGET}}.</strong> It covers both paths once plus a few <code>--repeat 3</code> runs. Prices: {{PRICES}}. Output tokens include the model's thinking.
   The notebook estimates each live cell first, at about ${{PER_CASE}} per case.</p>

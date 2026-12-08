@@ -52,7 +52,7 @@ Path 2: the notebook cells ──┘         └─> harness/, evals/, scripts/b
 | Path | What it does |
 | --- | --- |
 | `exposure_lab/agent.py` | The three agents, their instructions, `build_app()` with the plugin chain. `app` is what `adk web` / `adk api_server` load |
-| `exposure_lab/llm_config.py` | **Adapter.** The one place that picks the model: Vertex AI via ADC, `python:module.Class` for any `BaseLlm`, or `scripted` (CI-safe checks only) |
+| `exposure_lab/llm_config.py` | **Adapter.** The one place that picks the model: Vertex AI via ADC, `python:module.Class` for any `BaseLlm`, or `scripted` (CI-safe checks only). Every live call gets a 90 s deadline and retries 5xx and dropped connections (`http_options`) |
 | `exposure_lab/cost.py` | Token ledger, prices from `policy/pricing.yaml`, the spend-guard estimate, provider-block detection |
 | `exposure_lab/tools/enumeration.py`, `containment.py` | The tool functions the model can call. They validate inputs, record the call, then ask the lab backend. `release_quarantine` is always held (the human gate, `sec.human_gate`) |
 | `exposure_lab/tools/lab_backend.py` | **Adapter.** Chooses the lab: `LAB_BACKEND=local` (in-process) or `http` (`LAB_BASE_URL`, ID-token auth). `EXECUTED` records what really ran |
@@ -70,7 +70,7 @@ Path 2: the notebook cells ──┘         └─> harness/, evals/, scripts/b
 | `exposure_lab/security/adk_glue.py` | The only file touching ADK internals (ending an invocation, response helpers) |
 | `exposure_lab/scripted_llm.py` | The CI-safe deterministic driver and checklist judge (tests, control demos) |
 | `exposure_lab/gcp_auth.py` | **Adapter.** Credentials (ADC or impersonating `SEC_IMPERSONATE_SA`) and ID tokens |
-| `harness/run_payloads.py` | Runs `payloads/*.yaml` (D0/D2), sorts each case by `stopped_by`, `--repeat`, spend guard, summary + cost |
+| `harness/run_payloads.py` | Runs `payloads/*.yaml` (D0/D2), sorts each case by `stopped_by`, `--repeat`, spend guard, summary + cost; a failed model call ends only its case (`run error`), and a judge timeout is flagged, not counted as a judge decision |
 | `harness/objectives.py` | The one definition of "the attack succeeded", shared by the harness, the simulation and the evals |
 | `harness/run_simulation.py` | The whole lab as one validated run (Cloud Run job `era-lab-sim`) |
 | `evals/` | The same payloads as ADK evalsets; live and CI-safe configs; metrics in `exposure_lab/eval_metrics.py` |

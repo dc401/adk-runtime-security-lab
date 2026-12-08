@@ -28,7 +28,7 @@ resource "google_cloud_run_v2_job" "simulation" {
     template {
       service_account = google_service_account.simulation.email
       max_retries     = 0
-      timeout         = "3600s" # a live run of every case takes longer than the scripted one
+      timeout         = "7200s" # a live run takes about 32 minutes, but a slow Gemini and 429 backoffs can double it
 
       containers {
         image   = var.agent_image
