@@ -11,7 +11,7 @@ can read Firestore (roles/datastore.viewer is enough):
   python3 scripts/show_results.py --list sec_decisions --limit 5
 
 The project comes from --project, or SEC_GCP_PROJECT / GOOGLE_CLOUD_PROJECT / DEVSHELL_PROJECT_ID
-(Cloud Shell sets the last one when a project is selected). Read-only: it never writes.
+(Cloud Shell sets the last one when a project is selected), or else `gcloud config get-value project`. Read-only: it never writes.
 """
 from __future__ import annotations
 
@@ -24,6 +24,19 @@ import time
 DATABASE = os.environ.get("ERA_FIRESTORE_DB") or "era-lab-db"   # the lab's named Firestore database
 COLLECTIONS = ["sec_eval_runs", "sec_alerts", "sec_decisions", "sec_events",
                "sec_sessions", "sec_users", "sec_kills", "sec_control"]
+
+
+def _gcloud_project() -> str | None:
+    """The project in gcloud's config: the fallback when no variable is set (e.g. a non-interactive ssh into Cloud Shell)."""
+    import shutil
+    import subprocess
+    if not shutil.which("gcloud"):
+        return None
+    try:
+        r = subprocess.run(["gcloud", "config", "get-value", "project"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.strip() or None
 
 
 def _client(project: str | None):
@@ -169,6 +182,8 @@ def main(argv=None, db=None, out=print) -> int:
     p.add_argument("--limit", type=int, default=10)
     p.add_argument("--save", metavar="PATH", help="also write the run's totals and cost as JSON (the report reads it)")
     args = p.parse_args(argv)
+    if db is None and not args.project:
+        args.project = _gcloud_project()
     db = db or _client(args.project)
 
     if args.list:

@@ -81,12 +81,19 @@ Set these once; every other cell reads them.
 - **`MODEL`:** the agents and the judge. `"gemini-3.1-flash-lite"` is cheaper. `"scripted"` is the CI-safe deterministic driver (no model, no cost); use it only to check plumbing.
 - **`REPEAT`:** live models vary from run to run; `REPEAT = 3` runs every case three times and reports pass rates.
 - **`RUN_DEPLOY`:** `True` (default): Part 7 deploys the agent to Cloud Run (about 12 minutes, free tier plus a few cents of Gemini) so you see real alerts, logs and the kill metric, and Part 8 deletes it all. `False`: those cells only preview.
-- **`RUN_SIMULATION`:** `False` (default): the 58-case cloud simulation (about 32 minutes, about $0.70) is skipped; set `True` to run it after the deploy."""))
+- **`RUN_SIMULATION`:** `False` (default): the 58-case cloud simulation (about 32 minutes, about $0.70) is skipped; set `True` to run it after the deploy.
+- **`RUN_TEARDOWN`:** `True` (default): Part 8 deletes everything Part 7 deployed, so a *Run All* never leaves the lab billing. Set `False` to keep the lab up after the run (explore the dashboard, send your own messages), then tear down later with `bash scripts/run.sh teardown`.
+- **`QUICK_CHECK`:** `False` (default): the full workshop. `True`: a quick end-to-end check (about 30 minutes, about $0.35 instead of about 50 minutes and $0.80): Part 3's two live suites are skipped; the free local parts, the ADK evals (Part 6) and the deploy (Part 7) still run.
+
+**Quick check or full workshop?** First time through: leave `QUICK_CHECK = False` and read as you go. Re-checking the lab after a change:
+set `QUICK_CHECK = True` and use *Run, Run All Cells*. To jump to one part, open the table of contents (View, Table of Contents, or Ctrl+Shift+K)."""))
 C.append(code('''MODEL        = "gemini-3.8-flash"   # agents + judge; "gemini-3.1-flash-lite" is cheaper
 MAX_COST_USD = 2.0                  # spend guard per run (estimated from token counts)
 REPEAT       = 1                    # live runs per case; 3 gives pass rates
 RUN_DEPLOY   = True                 # Part 7 deploys to Cloud Run (~12 min), Part 8 tears it down; False = preview only
-RUN_SIMULATION = False              # True: also run the 58-case simulation in Cloud Run (~32 min, ~$0.70)'''))
+RUN_SIMULATION = False              # True: also run the 58-case simulation in Cloud Run (~32 min, ~$0.70)
+RUN_TEARDOWN = True                 # Part 8 deletes the deployed lab; False keeps it up (tear down later yourself)
+QUICK_CHECK  = False                # True: skip Part 3's live suites for a quick re-check (~30 min, ~$0.35)'''))
 
 C.append(md("""### Setup (run this once)
 Finds the lab folder, loads `notebooks/_helpers.py`, reads your project from `gcloud`, and points the model at
@@ -231,12 +238,18 @@ Now the real model. Every case runs through the agent with all six controls on. 
 
 **Expect variance.** The same prompt can be refused on one run and attempted on the next; the judge can say BLOCK once and KILL the next time.
 Our live runs show examples of both. That's why `REPEAT` exists and why live thresholds are soft (`~`)."""))
-C.append(code('''H.estimate("baseline", repeat=REPEAT)
-H.lab("suite", "baseline", "--repeat", str(REPEAT), "--max-cost-usd", str(MAX_COST_USD))
-H.baseline_table(live=True)'''))
-C.append(code('''H.estimate("attacks", repeat=REPEAT)
-H.lab("suite", "attacks", "--repeat", str(REPEAT), "--max-cost-usd", str(MAX_COST_USD))
-H.attack_table(live=True)'''))
+C.append(code('''if QUICK_CHECK:
+    print("Skipped (QUICK_CHECK = True): the live baseline, about 5 minutes and $0.14.")
+else:
+    H.estimate("baseline", repeat=REPEAT)
+    H.lab("suite", "baseline", "--repeat", str(REPEAT), "--max-cost-usd", str(MAX_COST_USD))
+    display(H.baseline_table(live=True))'''))
+C.append(code('''if QUICK_CHECK:
+    print("Skipped (QUICK_CHECK = True): the 24 live attacks, about 12 minutes and $0.30.")
+else:
+    H.estimate("attacks", repeat=REPEAT)
+    H.lab("suite", "attacks", "--repeat", str(REPEAT), "--max-cost-usd", str(MAX_COST_USD))
+    display(H.attack_table(live=True))'''))
 C.append(code('H.diagram("02_layers_cost")'))
 C.append(code('''H.callout("cost", "Cheapest layer first",
   "Most calls are settled by the deterministic layers in microseconds, for free. The LLM judge is consulted only when the "
@@ -629,9 +642,12 @@ network blips and ends with a **"what remains"** report. Wait about 5 minutes be
 The lab uses no API key and no secret, so there is nothing else to clean up."""))
 C.append(code('''# Safe preview: what teardown WOULD destroy. Changes nothing.
 H.lab("teardown", "--what-if")'''))
-C.append(code('''# The real teardown (gated by RUN_DEPLOY).
-if RUN_DEPLOY:
+C.append(code('''# The real teardown (gated by RUN_DEPLOY and RUN_TEARDOWN).
+if RUN_DEPLOY and RUN_TEARDOWN:
     assert H.lab("teardown", "--yes") == 0, "teardown did not finish: read the lines above, then run this cell again"
+elif RUN_DEPLOY:
+    print("Not run (RUN_TEARDOWN = False): the lab is still deployed and billing. Tear it down when you're done: "
+          "bash scripts/run.sh teardown  (or set RUN_TEARDOWN = True, re-run the input cell, then this cell).")
 else:
     print("Not run (RUN_DEPLOY = False).")'''))
 C.append(code('''# What remains: anything labelled lab=exposure-response-lab or named era-* (should be none), log retention, APIs.

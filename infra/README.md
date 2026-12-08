@@ -95,7 +95,7 @@ and read it with `python scripts/show_results.py`.
 | `project_id`, `region` | (required), `us-central1` | Where everything goes |
 | `era_model`, `judge_model` | `gemini-3.8-flash` | The agents' and the judge's model on Vertex AI |
 | `genai_location` | `global` | Vertex AI location for the model (gemini-3.x is served from `global`) |
-| `alert_email` | `""` | Set: an email channel plus an alert policy on `agent_compromise_suspected` (plain observability). Empty: the metric still counts kills |
+| `alert_email` | `""` | Set: an email channel plus an alert policy on `agent_compromise_suspected` (plain observability). Empty: the metric still counts kills. Both count only the deployed agent (`cloud_run_revision`), on purpose: the simulation job's deliberate kills never page anyone; the dashboard and Logs Explorer show both |
 | `operator_members` | `[]` | People who run the lab: impersonate `era-lab-operator-sa`, build as `era-lab-build-sa`, call the agent and mock, run the job |
 | `invoker_members` | `[]` | Extra identities that may call the agent (never `allUsers`) |
 | `lab_backend` | `http` | `http`: fake lab as Cloud Run service `era-lab-mock`. `local`: in-process |

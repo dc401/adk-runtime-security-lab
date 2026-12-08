@@ -1,5 +1,7 @@
 # The agent also prints every security line to stdout; Cloud Run ships it to Cloud Logging
 # for free. That copy drives this alert, so a kill pages someone within a minute.
+# Only the deployed agent (cloud_run_revision) counts: the simulation job's deliberate kills
+# (cloud_run_job) must not page anyone. dashboard.tf charts both.
 resource "google_logging_metric" "compromise" {
   name   = local.names.metric # counts jsonPayload.event_type="agent_compromise_suspected" lines
   filter = "resource.type=\"cloud_run_revision\" AND jsonPayload.event_type=\"agent_compromise_suspected\""
