@@ -85,7 +85,9 @@ def sh(cmd: list[str], env: dict | None = None, cwd: Path = LAB, quiet_pattern: 
     """Run a command and return its exit code. Every line goes to logs/run.log; the console shows the lines that
     don't match quiet_pattern (and, with keep_pattern, only those that match it)."""
     LOGS.mkdir(exist_ok=True)
-    full_env = {**os.environ, **(env or {})}
+    # PYTHONUNBUFFERED: a Python child writing into a pipe buffers its prints, so per-case lines arrived in one burst at
+    # the end and a long live suite looked stuck.
+    full_env = {**os.environ, **(env or {}), "PYTHONUNBUFFERED": "1"}
     with subprocess.Popen(cmd, cwd=cwd, env=full_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
                           encoding="utf-8", errors="replace") as p, (LOGS / "run.log").open("a", encoding="utf-8") as f:
         for line in p.stdout:

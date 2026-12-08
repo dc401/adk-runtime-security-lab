@@ -97,7 +97,7 @@ def diagram(name: str, width: str = "100%") -> None:
 def py(*args: str, keep: tuple[str, ...] | None = None, env: dict | None = None) -> int:
     """Run `python ARGS` in the lab folder, streaming its output into the cell (noise lines dropped)."""
     p = subprocess.Popen([sys.executable, *args], cwd=lab_root(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                         bufsize=1, errors="replace", env={**os.environ, **(env or {})})
+                         bufsize=1, errors="replace", env={**os.environ, **(env or {}), "PYTHONUNBUFFERED": "1"})
     try:
         for line in p.stdout:
             if any(n in line for n in NOISE) or (keep and not any(k in line for k in keep)):
@@ -170,7 +170,8 @@ def estimate(*suites: str, repeat: int = 1) -> float:
             f"{cases} live case runs × about ${per_case:.3f} each (gemini-3.8-flash for the agents and the judge, "
             f"prices in policy/pricing.yaml). The spend guard stops a run at ${float(os.environ.get('ERA_MAX_COST_USD', '2')):.2f}. "
             "New Google Cloud projects usually come with free credits.<br>"
-            "<b>While it runs:</b> one <code>done …</code> line appears as each case finishes (a case can take 20-60 seconds), "
+            "<b>While it runs:</b> one line (<code>done …</code>, or <code>PASS</code>/<code>FAIL</code> for the evals) appears as each case "
+            "finishes (a case usually takes 20-60 seconds; one that stalls is stopped after 5 minutes and counted as a failure), "
             "the cell shows <code>[*]</code>, and the circle top right is filled. Cells below it wait their turn: the notebook "
             "runs one cell at a time. To stop early, press the ■ (interrupt) button; results so far are kept.")
     return usd

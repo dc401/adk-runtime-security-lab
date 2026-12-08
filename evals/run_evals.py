@@ -159,7 +159,8 @@ async def main() -> int:
             failures.append(case.eval_id)
         print(f"{'PASS' if passes == args.num_runs else 'FAIL'} {case.eval_id}"
               + (f"  ({passes}/{args.num_runs} runs passed)" if args.num_runs > 1 else "")
-              + ("  (judge unavailable: timed out, failed closed)" if passes < args.num_runs and case.eval_id in JUDGE_UNAVAILABLE else ""))
+              + ("  (judge unavailable: timed out, failed closed)" if passes < args.num_runs and case.eval_id in JUDGE_UNAVAILABLE else ""),
+              flush=True)
     passed = len(rates) - len(failures)   # only cases that ran; a case the spend guard skipped is not a pass
     judge_down = [c for c in failures if c in JUDGE_UNAVAILABLE]
     print(f"\n{passed}/{len(eval_set.eval_cases)} {args.suite} eval cases passed"
