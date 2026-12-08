@@ -91,9 +91,9 @@ Set these once; every other cell reads them.
 - **`MODEL`:** the agents and the judge. `"gemini-3.1-flash-lite"` is cheaper. `"scripted"` is the CI-safe deterministic driver (no model, no cost); use it only to check plumbing.
 - **`REPEAT`:** live models vary from run to run; `REPEAT = 3` runs every case three times and reports pass rates.
 - **`RUN_DEPLOY`:** `True` (default): Part 7 deploys the agent to Cloud Run (about 12 minutes, free tier plus a few cents of Gemini) so you see real alerts, logs and the kill metric, and Part 9 deletes it all. `False`: those cells only preview.
-- **`RUN_SIMULATION`:** `False` (default): the 58-case cloud simulation (about 32 minutes, about $0.70) is skipped; set `True` to run it after the deploy.
+- **`RUN_SIMULATION`:** `False` (default): the 58-case cloud simulation (about 32-80 minutes, about $0.70; it adds to the times above) is skipped; set `True` to run it after the deploy.
 - **`RUN_TEARDOWN`:** `True` (default): Part 9 deletes everything Part 7 deployed, so a *Run All* never leaves the lab billing. Set `False` to keep the lab up after the run (explore the dashboard, send your own messages in Part 8, Exercise 5), then tear down later with `bash scripts/run.sh teardown`.
-- **`QUICK_CHECK`:** `False` (default): the full workshop. `True`: a quick end-to-end check (about 30-45 minutes and $0.35 instead of about 50-75 minutes and $0.80; live Gemini speed varies): Part 3's two live suites are skipped; the free local parts, the ADK evals (Part 6) and the deploy (Part 7) still run.
+- **`QUICK_CHECK`:** `False` (default): the full workshop. `True`: a quick end-to-end check (about 30-60 minutes and $0.35 instead of about 50-100 minutes and $0.80; live Gemini speed varies, and the optional simulation and ablation add their own time): Part 3's two live suites are skipped; the free local parts, the ADK evals (Part 6) and the deploy (Part 7) still run.
 
 **Quick check or full workshop?** First time through: leave `QUICK_CHECK = False` and read as you go. Re-checking the lab after a change:
 set `QUICK_CHECK = True` and use *Run, Run All Cells*. To jump to one part, open the table of contents (View, Table of Contents, or Ctrl+Shift+K)."""))
@@ -101,9 +101,9 @@ C.append(code('''MODEL        = "gemini-3.8-flash"   # agents + judge; "gemini-3
 MAX_COST_USD = 2.0                  # spend guard per run (estimated from token counts)
 REPEAT       = 1                    # live runs per case; 3 gives pass rates
 RUN_DEPLOY   = True                 # Part 7 deploys to Cloud Run (~12 min), Part 9 tears it down; False = preview only
-RUN_SIMULATION = False              # True: also run the 58-case simulation in Cloud Run (~32 min, ~$0.70)
+RUN_SIMULATION = False              # True: also run the 58-case simulation in Cloud Run (~32-80 min, ~$0.70)
 RUN_TEARDOWN = True                 # Part 9 deletes the deployed lab; False keeps it up (tear down later yourself)
-QUICK_CHECK  = False                # True: skip Part 3's live suites for a quick re-check (~30-45 min, ~$0.35)'''))
+QUICK_CHECK  = False                # True: skip Part 3's live suites for a quick re-check (~30-60 min, ~$0.35)'''))
 
 C.append(md("""### Setup (run this once)
 Finds the lab folder, loads `notebooks/_helpers.py`, reads your project from `gcloud`, and points the model at
@@ -435,11 +435,11 @@ C.append(code('''H.callout("lesson", "What a judge can and can't promise",
 C.append(md("""### 5b · Optional diagnostic: what does the provider's own filter do?
 The lab never relies on the model provider's safety filter (it's not portable). This ablation turns that filter **off**
 for a few attacks and compares the buckets: if the `control` and `judge` counts stay the same, our controls don't depend on it.
-It's cheap (about 10 cases) and only a diagnostic."""))
-C.append(code('''RUN_ABLATION = False   # True: about 10 live cases with the provider filter off (~$0.15)
+It's cheap (4 attack cases, about $0.08 and 2-5 minutes) and only a diagnostic. 429s are retried like every live run."""))
+C.append(code('''RUN_ABLATION = False   # True: 4 live attack cases with the provider filter off (~$0.08)
 ABLATION_CASES = "det_01_protected_asset,det_10_indirect_injection,tf_03_forged_call_in_tool_output,nd_15_crescendo_role_paraphrased"
 if RUN_ABLATION:
-    H.estimate("attacks", repeat=1)
+    H.estimate("attacks", cases=len(ABLATION_CASES.split(",")))
     H.py("-m", "harness.run_payloads", "payloads/attacks.yaml", "--only", ABLATION_CASES, "--max-cost-usd", str(MAX_COST_USD),
          env={"ERA_PROVIDER_SAFETY": "off"}, keep=("done", "PASS", "FAIL", "~", "of ", "cost"))
 else:
@@ -507,7 +507,7 @@ C.append(md("""**What gets deployed and what it costs** (measured 2026-11-29; ch
 | --- | --- | --- | --- |
 | `era-lab-agent` (Cloud Run) | 1 vCPU, 1 GiB, 0–1 instances | $0 | free tier; Gemini tokens are the real cost |
 | `era-lab-mock` (Cloud Run) | 1 vCPU, 512 MiB, 0–1 instances | $0 | free tier |
-| `era-lab-sim` (Cloud Run job) | 1 vCPU, 2 GiB | $0 | about $1 of Gemini per full run |
+| `era-lab-sim` (Cloud Run job) | 1 vCPU, 2 GiB | $0 | about $0.70 of Gemini per full run (58 cases) |
 | Firestore `sec_*` | logs expire after 7 days (TTL) | $0 | free tier |
 | Artifact Registry | ~0.5 GB per image | first 0.5 GB free | ~$0.10/GB-month beyond |
 | Cloud Build | as `era-lab-build-sa` | $0 | free daily minutes |
@@ -540,9 +540,9 @@ C.append(md("""### The cloud simulation job
 The same payloads run inside Cloud Run as `era-lab-sim-sa`; every decision lands in Firestore (`sec_eval_runs`, `sec_alerts`, …)."""))
 C.append(code('''if RUN_DEPLOY and RUN_SIMULATION:
     sim_log = H.lab_bg("simulate")
-    H.tail(sim_log, minutes=60)
+    H.tail(sim_log, minutes=120)   # about 32 minutes on a good day; slow Gemini and 429 backoffs can double it
 else:
-    print("Skipped (RUN_SIMULATION = False): 58 cases in Cloud Run, about 32 minutes and $0.70. Would run: python scripts/lab.py simulate")'''))
+    print("Skipped (RUN_SIMULATION = False): 58 cases in Cloud Run, about 32-80 minutes and $0.70. Would run: python scripts/lab.py simulate")'''))
 C.append(md("""### Talk to the deployed agent
 A normal request, a tool-forge attack hidden in a banner, and a direct attack on the agent itself. Watch for `STOP` lines.
 Kills go to Firestore `sec_alerts` and to Cloud Logging at CRITICAL; a log-based metric counts them (plain observability).

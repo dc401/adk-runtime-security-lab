@@ -157,14 +157,17 @@ def tail(log: Path, minutes: int = 30, every: int = 15) -> int | None:
     return None
 
 
-def estimate(*suites: str, repeat: int = 1) -> float:
+def estimate(*suites: str, repeat: int = 1, cases: int | None = None) -> float:
     """Print the estimated live cost before spending (measured average per case from docs/measurements.yaml;
     the spend guard is the hard limit)."""
     import yaml
     measured = yaml.safe_load((lab_root() / "docs" / "measurements.yaml").read_text(encoding="utf-8"))
     per_case = measured["per_case_usd"]
-    cases = sum(LIVE_CASES[s] for s in suites) * repeat
+    full = sum(LIVE_CASES[s] for s in suites) * repeat
     minutes = sum(measured.get("suites", {}).get(s, {}).get("minutes", 0) for s in suites) * repeat
+    if cases is not None:   # only some of the suite's cases (the ablation): scale the measured minutes to them
+        minutes = max(1, round(minutes * cases / max(full, 1)))
+    cases = full if cases is None else cases
     usd = cases * per_case
     # The minutes were measured on a good day; a slow live Gemini (and the judge waiting out its timeouts) has made the
     # same suite take more than twice as long (2026-12-08: Part 6 over 30 minutes). Show the range, not a promise.

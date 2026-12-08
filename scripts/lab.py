@@ -755,14 +755,14 @@ def auto(args) -> int:
 
 def _wait_for_simulation() -> None:
     banner("6b", "Cloud simulation results", "the job started after the evals; here is its verdict, read from Firestore")
-    for _ in range(180):   # the live simulation takes about 35 minutes; wait up to an hour
+    for _ in range(360):   # the live simulation takes about 32 minutes on a good day, longer with a slow Gemini; wait up to 2 hours
         state = capture(["gcloud", "run", "jobs", "executions", "list", "--job", SIM_JOB, "--region", REGION, "--project", project(),
                          "--limit", "1", "--format", "value(status.completionTime)"])
         if state:
             break
         time.sleep(20)
     else:
-        mark(None, "the simulation is still running (it takes about 35 minutes); read it later: python scripts/show_results.py")
+        mark(None, "the simulation is still running (it takes 32-80 minutes); read it later: python scripts/show_results.py")
         return
     RESULTS.mkdir(exist_ok=True)
     sh([PY, "scripts/show_results.py", "--project", project(), "--save", str(RESULTS / "simulation_cloud.summary.json")])

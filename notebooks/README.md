@@ -11,7 +11,7 @@
 Every cell calls the same code as Path 1 (`scripts/lab.py`), so the two paths can't drift.
 
 **Safety and cost:** live cells print an estimate before they spend, and a spend guard stops each run at
-`MAX_COST_USD` (input cell). By default (`RUN_DEPLOY = True`) Part 7 deploys to Cloud Run and Part 9 deletes it, after the Part 8 exercises; set it to `False` to only preview. The 32-minute cloud simulation is off unless you set `RUN_SIMULATION = True`. Nothing asks
+`MAX_COST_USD` (input cell). By default (`RUN_DEPLOY = True`) Part 7 deploys to Cloud Run and Part 9 deletes it, after the Part 8 exercises; set it to `False` to only preview. The cloud simulation (32-80 minutes) is off unless you set `RUN_SIMULATION = True`. Nothing asks
 for a key: Gemini is reached through Vertex AI with your Cloud Shell login.
 
 ## Run it (Cloud Shell)
