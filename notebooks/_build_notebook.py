@@ -65,7 +65,7 @@ C.append(md("""<div style="background:linear-gradient(90deg,#0b3d91,#1a73e8);col
 - Change a rule, a threshold or a payload in a cell and run it again.
 
 **Two paths, same steps.** Path 1 (`bash scripts/auto_run.sh`, about an hour, minimal typing) runs every step for you.
-This notebook (Path 2, about 2 h) runs the *same* `scripts/lab.py` steps one cell at a time, so you can read and change each one.
+This notebook (Path 2, about 1.5-3 h with the deploy and the simulation) runs the *same* `scripts/lab.py` steps one cell at a time, so you can read and change each one.
 The companion guide is `START_HERE.html` in the lab folder.
 
 **Cost.** Live cells call Gemini through Vertex AI (your Cloud Shell login, no API key). Each live cell prints an estimate first;

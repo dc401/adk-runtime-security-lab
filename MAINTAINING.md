@@ -74,7 +74,7 @@ tasks and `--flags` that don't exist, a stale `START_HERE.html`, and forbidden t
 
 ## The checks (run them after every recipe)
 ```bash
-bash scripts/run.sh test         # CI-safe deterministic checks: ~210 tests, network blocked, no cost
+bash scripts/run.sh test         # CI-safe deterministic checks: ~220 tests, network blocked, no cost
                                  # (test_server_identity.py, test_plugin_gaps.py and test_evals_measure.py hold the
                                  #  audit findings of 2026-12-06 fixed: the HTTP guard, plugin gaps, evals measuring)
 bash scripts/run.sh demos        # control demos: the baseline is quiet, every control fires

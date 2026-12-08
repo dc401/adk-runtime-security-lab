@@ -18,8 +18,8 @@ Runtime security done inside the agent framework (ADK), portable to any cloud an
 ## Two paths
 | Path | Time | Commands (in Cloud Shell, from the unzipped `adk-runtime-security-lab` folder) |
 | --- | --- | --- |
-| **1. Fully automated** | ~1 h (unattended) | `bash scripts/auto_run.sh` (at the end it asks you to type `teardown`) |
-| **2. The notebook** | about 2 h | `bash scripts/notebook.sh`, wait for the green READY box (first time 3-5 min), click its link |
+| **1. Fully automated** | 1-2 h (unattended) | `bash scripts/auto_run.sh` (at the end it asks you to type `teardown`) |
+| **2. The notebook** | 1.5-3 h | `bash scripts/notebook.sh`, wait for the green READY box (first time 3-5 min), click its link |
 
 Run every command from inside the unzipped folder: `cd adk-runtime-security-lab` first (`ls scripts` shows `auto_run.sh` and
 `notebook.sh`). If `scripts/notebook.sh` is missing you have an old zip: compare `sha256sum adk-runtime-security-lab.zip` with

@@ -1,4 +1,4 @@
-# tests/: CI-safe deterministic checks (about 210, no network, no cost, ~20 s)
+# tests/: CI-safe deterministic checks (about 220, no network, no cost, ~20 s)
 
 | File | Covers |
 | --- | --- |
