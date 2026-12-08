@@ -46,7 +46,7 @@ controls:
   - name: LLM judge (agent-as-judge)
     type: prob
     catches: Paraphrased intent, role changes, split sessions
-    cost: one model call, about 1-3 s
+    cost: one model call, usually 10-25 s (30 s limit, one retry)
     why: Understands meaning; used sparingly; fails closed on privileged tools
     weight: 10.0
   - name: Human gate

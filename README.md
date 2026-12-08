@@ -21,22 +21,31 @@ port 8080). It covers both paths step by step, costs, results, teardown, trouble
 | Rate limits and containment budget | Deterministic | Floods; chaining allowed calls into a lockout | free, microseconds | Each call can be fine while the sum isn't |
 | Kill ladder L1-L4 | Deterministic | Repeat offenders and campaigns | a few Firestore reads and writes | Escalate on patterns, not single events |
 | Risk drift score | Probabilistic | Slow multi-turn shifts in what the user wants | free (arithmetic) | A cheap trend signal that also decides when to ask the judge |
-| LLM judge (agent-as-judge) | Probabilistic | Paraphrased intent, role changes, split sessions | one model call, about 1-3 s | Understands meaning; used sparingly; fails closed on privileged tools |
+| LLM judge (agent-as-judge) | Probabilistic | Paraphrased intent, role changes, split sessions | one model call, usually 10-25 s (30 s limit, one retry) | Understands meaning; used sparingly; fails closed on privileged tools |
 | Human gate | Process | Releasing a quarantine: the agent can never release one | a person's time | ADK's confirmation can't resume inside a sub-agent (AgentTool, ADK 2.14.1), so the call is always held and logged (sec.human_gate); a person releases out of band |
 <!-- /controls table -->
 
 ### GCP Console Results
-![enter image description here](https://github.com/dc401/adk-runtime-security-lab/blob/main/runtime-control-results-firestore.png?raw=true)
-![enter image description here](https://github.com/dc401/adk-runtime-security-lab/blob/main/cloud-run-mock-service-logs.png?raw=true)
+![Kill and block records in Firestore sec_alerts after a run](https://github.com/dc401/adk-runtime-security-lab/blob/main/runtime-control-results-firestore.png?raw=true)
+![The mock lab service's request logs in Cloud Run](https://github.com/dc401/adk-runtime-security-lab/blob/main/cloud-run-mock-service-logs.png?raw=true)
+
+## Get the lab
+Download [`adk-runtime-security-lab.zip`](https://github.com/dc401/adk-runtime-security-lab/raw/main/adk-runtime-security-lab.zip)
+(always the latest build of this repo), then in Cloud Shell upload it (⋮ menu → Upload) or fetch it directly:
+```bash
+curl -sL -o adk-runtime-security-lab.zip https://github.com/dc401/adk-runtime-security-lab/raw/main/adk-runtime-security-lab.zip
+sha256sum adk-runtime-security-lab.zip
+unzip -q adk-runtime-security-lab.zip && cd adk-runtime-security-lab
+```
 
 ## Two paths, both in Google Cloud Shell, both on live Gemini
 | Path | For | Time | Start with |
 | --- | --- | --- | --- |
-| **1. Fully automated** | see everything run end to end with minimal typing | ~1 h (unattended) | `bash scripts/auto_run.sh` |
-| **2. The notebook** | learn by doing: every step is a cell you can change | about 2 h | `bash scripts/notebook.sh` |
+| **1. Fully automated** | see everything run end to end with minimal typing | about 1-2 h (unattended; includes the cloud simulation) | `bash scripts/auto_run.sh` |
+| **2. The notebook** | learn by doing: every step is a cell you can change | about 2 h (Run All alone: 50-100 min) | `bash scripts/notebook.sh` |
 
 Both run the same steps (`scripts/lab.py`): bootstrap → deploy → live baseline and attacks → control demos → ADK evals
-→ the deployed agent → the cloud simulation → report → teardown. Gemini is reached through Vertex AI with your Cloud
+→ the deployed agent → the cloud simulation (optional in the notebook: `RUN_SIMULATION`) → report → teardown. Gemini is reached through Vertex AI with your Cloud
 Shell login: there is no API key. A spend guard (`--max-cost-usd`, default $2 per run) caps every live run.
 The deployed agent trusts only the caller Cloud Run verified: your user id comes from your Google ID token and your
 role from `policy/permissions.yaml`, so the kill ladder counts real people. A lab switch (`identity_mode = "client"`)
