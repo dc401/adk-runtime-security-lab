@@ -9,7 +9,17 @@ from pathlib import Path
 import nbformat as nbf
 
 root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
-md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
+code = nbf.v4.new_code_cell
+
+
+def md(text: str):
+    """Markdown cell. Jupyter reads a pair of bare $ as LaTeX math, which mangled the cost
+    tables ("$0 | free tier ... $0" rendered as one formula), so escape $ outside `code`."""
+    parts = text.split("`")
+    parts[::2] = [p.replace("$", r"\$") for p in parts[::2]]
+    return nbf.v4.new_markdown_cell("`".join(parts))
+
+
 C = []
 
 
