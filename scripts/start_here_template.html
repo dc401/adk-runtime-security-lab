@@ -192,7 +192,7 @@ pre.snippet{background:#f6f8fa;border:1px solid #e0e3e7;border-radius:6px;paddin
   <div class="pick" role="group" aria-labelledby="h-pick"><h3 id="h-pick">Which path should I pick?</h3>
     <div class="grid">
       <div class="card"><h3>Path 1: fully automated</h3><p><strong>~{{P1_MIN}} min, mostly unattended, minimal typing.</strong> One command runs every step and narrates what and why: bootstrap, deploy, live attacks, control demos, evals, the deployed agent, the cloud simulation, a report, then teardown. Pick it to see the whole picture first.</p><p><code>bash scripts/auto_run.sh</code></p></div>
-      <div class="card"><h3>Path 2: the notebook</h3><p><strong>about 2 h, learn by doing.</strong> The same steps one cell at a time in Jupyter (Cloud Shell Web Preview), with explanations, colored tables and cost estimates. Change a rule, a threshold or a payload and run it again.</p><p><code>bash scripts/notebook.sh</code></p></div>
+      <div class="card"><h3>Path 2: the notebook</h3><p><strong>~{{P2_MIN}} min, learn by doing.</strong> The same steps one cell at a time in Jupyter (Cloud Shell Web Preview), with explanations, colored tables and cost estimates. Change a rule, a threshold or a payload and run it again.</p><p><code>bash scripts/notebook.sh</code></p></div>
     </div>
     <p class="muted">Both paths run the same code (<code>scripts/lab.py</code>), so you can do Path 1 first and Path 2 later.</p>
     <p><strong>Run both from inside the unzipped folder:</strong> <code>cd adk-runtime-security-lab</code> first; <code>ls scripts</code> shows <code>auto_run.sh</code> and <code>notebook.sh</code>. No <code>scripts/notebook.sh</code>? You have an old zip: compare <code>sha256sum adk-runtime-security-lab.zip</code> with the checksum you were given.</p>
@@ -368,7 +368,7 @@ pre.snippet{background:#f6f8fa;border:1px solid #e0e3e7;border-radius:6px;paddin
   <details><summary>The APIs and why the lab needs each</summary><div class="tablewrap"><table><thead><tr><th scope="col">API</th><th scope="col">Why</th><th scope="col">When</th></tr></thead><tbody>{{API_ROWS}}</tbody></table></div></details>
   <div class="pathtabs" role="tablist" aria-label="Paths">
     <button role="tab" type="button" id="tab-1" aria-controls="path-1" aria-selected="true" tabindex="0"><strong>1</strong> Fully automated (~{{P1_MIN}} min)</button>
-    <button role="tab" type="button" id="tab-2" aria-controls="path-2" aria-selected="false" tabindex="-1"><strong>2</strong> The notebook (about 2 h)</button>
+    <button role="tab" type="button" id="tab-2" aria-controls="path-2" aria-selected="false" tabindex="-1"><strong>2</strong> The notebook (~{{P2_MIN}} min)</button>
   </div>
   <div class="progress"><span id="progLabel">0 of 0 steps done</span><div class="bar" aria-hidden="true"><i id="progBar"></i></div><button class="btn" type="button" id="progReset">Reset</button></div>
   <div role="tabpanel" id="path-1" aria-labelledby="tab-1"><h3>Path 1: fully automated</h3><ol class="steps">{{STEPS_1}}</ol></div>

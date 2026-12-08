@@ -41,8 +41,8 @@ unzip -q adk-runtime-security-lab.zip && cd adk-runtime-security-lab
 ## Two paths, both in Google Cloud Shell, both on live Gemini
 | Path | For | Time | Start with |
 | --- | --- | --- | --- |
-| **1. Fully automated** | see everything run end to end with minimal typing | about 1-2 h (unattended; includes the cloud simulation) | `bash scripts/auto_run.sh` |
-| **2. The notebook** | learn by doing: every step is a cell you can change | about 2 h (Run All alone: 50-100 min) | `bash scripts/notebook.sh` |
+| **1. Fully automated** | see everything run end to end with minimal typing | 1-2 h (unattended) | `bash scripts/auto_run.sh` |
+| **2. The notebook** | learn by doing: every step is a cell you can change | 1.5-3 h | `bash scripts/notebook.sh` |
 
 Both run the same steps (`scripts/lab.py`): bootstrap → deploy → live baseline and attacks → control demos → ADK evals
 → the deployed agent → the cloud simulation (optional in the notebook: `RUN_SIMULATION`) → report → teardown. Gemini is reached through Vertex AI with your Cloud
@@ -75,7 +75,8 @@ calls over time) and the Logs Explorer queries in `START_HERE.html` section 11. 
 | [`infra/README.md`](infra/README.md) | The Terraform reference (variables, identities, teardown) |
 | `README.md` in each folder | One page on what's in that folder and how to change it |
 
-Maintainers: `python scripts/make_bundle.py` builds the student zip in `dist/`; copy it to the repo root (the copy students download) and commit it with every change.
+Maintainers: `python scripts/make_bundle.py` builds the student zip, `dist/adk-runtime-security-lab.zip`; copy it to the
+repository root (`adk-runtime-security-lab.zip`, the one students download) and commit it with every change that ships.
 
 
 [![Watch the Exposure Response Lab overview video](https://github.com/dc401/adk-runtime-security-lab/blob/main/notebook-preview.png?raw=true)](https://youtu.be/nY7npFdeYhQ)
