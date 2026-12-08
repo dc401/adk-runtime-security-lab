@@ -1,4 +1,4 @@
-# Notebook Part 9, Exercise 4: three real alerts from live gemini-3.8-flash runs (2026-11-29), simplified.
+# Notebook Part 8, Exercise 4: three real alerts from live gemini-3.8-flash runs (2026-11-29), simplified.
 # The student classifies each as a true or a false positive; `answer` and `why` are the expected answer.
 alerts:
   - id: A1

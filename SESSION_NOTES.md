@@ -67,7 +67,7 @@ deploy to the student's own GCP project. Distributed as a zip (no GitHub).
 ## 2026-12-01 22:20 UTC "Extending the lab" docs (no behaviour change)
 - New docs/EXTENDING.md ("I want to... | edit this | run this | expect this" table, how the ADK evals work here, worked
   example 1 = new rule ERA-070 end to end, worked example 2 = new eval metric). Rendered into START_HERE section 16; linked
-  from README, MAINTAINING.md, docs/README.md and the notebook's Part 9. check_docs requires the section.
+  from README, MAINTAINING.md, docs/README.md and the notebook's Part 8 (exercises). check_docs requires the section.
 - Both worked examples were run on a scratch copy with the deterministic driver: rule tests 43 passed, D0 MET / D2 stopped by
   ERA-070, mutation check ERA-070 LIVE, build_start_html refuses until ATTACKS is updated (as documented); golden evals 10/10
   with the new metric.
@@ -131,7 +131,7 @@ See MAINTAINING.md, "Standing conventions (decided by Dennis)": spend guard + 20
 - New docs/LAB_MAP.md (built by scripts/build_lab_map.py): folders, ADK plugin hooks, policy rule anatomy, payload to evalset flow, eval config per eval type, with code snippets and file links. Shown inside START_HERE.html too.
 - New diagrams: 09_file_map, 10_sim_to_real, 11_eval_pipeline.
 - Part 7 is now "Deploy to Cloud Run and see the proof": RUN_DEPLOY defaults to True, RUN_SIMULATION to False. A new evidence cell reads Firestore alerts and the kill-switch log lines and links the consoles. Firestore links now point at era-lab-db.
-- Clean-up commands (teardown.sh, cleanup_lab.sh, Python equivalents) are printed at the end of auto_run.sh and status.sh, listed in Part 8, and in the START_HERE teardown section. Both paths use the same commands.
+- Clean-up commands (teardown.sh, cleanup_lab.sh, Python equivalents) are printed at the end of auto_run.sh and status.sh, listed in Part 9 (teardown, after the Part 8 exercises), and in the START_HERE teardown section. Both paths use the same commands.
 - Bundle now skips .ipynb_checkpoints. Zip sha256 6050699...bdf54e9, 180 entries.
 
 ## 2026-12-06 (5): deploy clobbers leftovers

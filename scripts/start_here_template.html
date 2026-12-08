@@ -456,7 +456,7 @@ bash scripts/run.sh deploy --keep &amp;&amp; bash scripts/run.sh simulation</cod
 
 <section id="teardown" aria-labelledby="h-teardown">
   <h2 id="h-teardown">12. Teardown: leave nothing running</h2>
-  <p><strong>Same commands after Path 1 or Path 2.</strong> Both paths keep the Terraform state in <code>~/.era-lab/state</code> in your Cloud Shell home, so it doesn't matter which path deployed. Run these in the Cloud Shell terminal from the lab folder (in the notebook, Part 8 runs the same commands for you):</p>
+  <p><strong>Same commands after Path 1 or Path 2.</strong> Both paths keep the Terraform state in <code>~/.era-lab/state</code> in your Cloud Shell home, so it doesn't matter which path deployed. Run these in the Cloud Shell terminal from the lab folder (in the notebook, Part 9 runs the same commands for you):</p>
   <pre class="snippet"><code>cd ~/adk-runtime-security-lab
 bash scripts/teardown.sh --what-if     # 1. preview: what would be deleted (changes nothing)
 bash scripts/teardown.sh               # 2. terraform destroy; type teardown to confirm (6-8 min)
@@ -514,7 +514,7 @@ bash scripts/cleanup_lab.sh --execute  # deletes; type the project id to confirm
   <details><summary>Are the learn-more links still good?</summary><p>Each one was fetched and checked (status and page content) and is listed in <code>docs/links.json</code>. Re-check any time with <code>.venv/bin/python scripts/check_links.py</code>.</p></details>
   <h3>Where to go next</h3>
   <ul>
-    <li>The notebook, Part 9: exercises. Write a rule, add a payload, move a threshold.</li>
+    <li>The notebook, Part 8: exercises. Write a rule, add a payload, move a threshold.</li>
     <li><code>docs/CODE_TOUR.md</code>: how the code is organized and what is portable; <code>MAINTAINING.md</code>: how to change it; <code>docs/DECISIONS.md</code>: why it is built this way.</li>
     <li><code>docs/ADK_STYLE.md</code>: how the code follows the public ADK samples, and how the evals roll into ADK.</li>
     <li><code>docs/LOGGING_AND_STATE.md</code>: the log schema and why kill state lives where it does.</li>

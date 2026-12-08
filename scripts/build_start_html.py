@@ -541,8 +541,8 @@ def _steps_2(d: dict) -> list[str]:
                     "==================================================================================")),
         step("n4", "The input cell and the setup cell",
              "<p>The input cell holds the only values you set: <code>MODEL</code> (<code>gemini-3.8-flash</code>; <code>gemini-3.1-flash-lite</code> is cheaper), "
-             "<code>MAX_COST_USD</code> (the spend guard), <code>REPEAT</code> (3 gives pass rates) and <code>RUN_DEPLOY</code> (<code>True</code>: Part 7 deploys to Cloud Run and Part 8 deletes it; <code>False</code> previews only) and <code>RUN_SIMULATION</code> (<code>False</code>: skip the 32-minute cloud simulation), "
-             "<code>RUN_TEARDOWN</code> (<code>True</code>: Part 8 deletes the lab so a Run All never leaves it billing; <code>False</code> keeps it up until you run <code>bash scripts/run.sh teardown</code>) "
+             "<code>MAX_COST_USD</code> (the spend guard), <code>REPEAT</code> (3 gives pass rates) and <code>RUN_DEPLOY</code> (<code>True</code>: Part 7 deploys to Cloud Run and Part 9 deletes it; <code>False</code> previews only) and <code>RUN_SIMULATION</code> (<code>False</code>: skip the 32-minute cloud simulation), "
+             "<code>RUN_TEARDOWN</code> (<code>True</code>: Part 9 deletes the lab so a Run All never leaves it billing; <code>False</code> keeps it up until you run <code>bash scripts/run.sh teardown</code>) "
              "and <code>QUICK_CHECK</code> (<code>False</code>: the full workshop; <code>True</code>: re-check the lab after a change in about 30 minutes and $0.35 by skipping Part 3's live suites, then Run All). "
              "The setup cell reads your project from gcloud and checks your login. To jump to a part, open View, Table of Contents (Ctrl+Shift+K).</p>"),
         step("n5", "Parts 0-6: learn each layer, then attack it live",
@@ -556,9 +556,9 @@ def _steps_2(d: dict) -> list[str]:
              "<p>Part 7 ends with the analyst view: one kill followed end to end, then the Cloud Monitoring dashboard <strong>era-lab runtime security</strong> "
              "(kills, blocks, judge verdicts and the mock lab's calls over time; <a href=\"#results\">Where to find results</a>, <em>Analyze with the dashboard</em>). "
              "Exercise 5 has you send your own messages from the Cloud Shell terminal (<a href=\"#ask\">Try your own prompts</a>) and find them in the trace and on the dashboard.</p>"),
-        step("n7", "Part 8: teardown, then Part 9: exercises",
-             "<p>The teardown cell previews first, then deletes (with <code>RUN_DEPLOY</code> and <code>RUN_TEARDOWN</code> both <code>True</code>, the defaults) and reports what remains. "
-             "Part 9: write a rule, add a payload, move a threshold.</p>"),
+        step("n7", "Part 8: exercises, then Part 9: teardown",
+             "<p>Part 8: write a rule, add a payload, move a threshold, review three alerts, and (Exercise 5) send your own messages to the deployed agent. "
+             "Part 9 comes last so the lab is still up for Exercise 5: the teardown cell previews first, then deletes (with <code>RUN_DEPLOY</code> and <code>RUN_TEARDOWN</code> both <code>True</code>, the defaults) and reports what remains.</p>"),
     ]
     return S
 
