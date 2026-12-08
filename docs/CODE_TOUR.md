@@ -65,6 +65,7 @@ Path 2: the notebook cells ──┘         └─> harness/, evals/, scripts/b
 | `exposure_lab/security/drift.py` | The risk score (features, decay, ladder bonus); fixed shape named at the top, tunables in `policy/scoring.yaml` |
 | `exposure_lab/security/judge.py` | The isolated LLM judge (no tools, strict schema, fail-closed for privileged tools; a 429 is retried once first); any model `llm_config` can build |
 | `scripts/trace.py` | The analyst view of one session: Firestore and Cloud Logging joined by `root_session_id`, `trace_id` and `call_id` into one timeline |
+| `exposure_lab/progress.py` | Prints a `... still working on` line every minute while a live case runs, so a slow model doesn't look like a hang |
 | `exposure_lab/rate_limit.py` | Spots a model 429 and keeps the adaptive gap between calls after one (backoff, then 5-30 s apart until calls go through) |
 | `exposure_lab/security/kill_state.py`, `log_store.py` | Kill state and log sinks: memory/file, or Firestore (**adapter** parts, imported only when that backend is on) |
 | `exposure_lab/security/adk_glue.py` | The only file touching ADK internals (ending an invocation, response helpers) |

@@ -31,6 +31,7 @@ from google.adk.evaluation.eval_config import EvalConfig  # noqa: E402
 from google.adk.evaluation.eval_set import EvalSet  # noqa: E402
 
 from exposure_lab import eval_metrics  # noqa: E402
+from exposure_lab.progress import heartbeat  # noqa: E402
 from exposure_lab.agent import build_app  # noqa: E402
 from exposure_lab.security import sec_log  # noqa: E402
 from exposure_lab.security.engine import SecurityEngine  # noqa: E402
@@ -67,8 +68,9 @@ async def _one_run(one: EvalSet, case_id: str, args, eval_config) -> int:
     sec_log.add_sink(events.append)
     try:
         # A live model call can hang (we saw one in Cloud Shell): give each run a deadline so the suite keeps going.
-        await asyncio.wait_for(AgentEvaluator.evaluate_eval_set(app, one, eval_config=eval_config, num_runs=1,
-                                                                print_detailed_results=False), timeout=CASE_TIMEOUT_S)
+        async with heartbeat(case_id, count=lambda: len(events), limit_s=CASE_TIMEOUT_S):
+            await asyncio.wait_for(AgentEvaluator.evaluate_eval_set(app, one, eval_config=eval_config, num_runs=1,
+                                                                    print_detailed_results=False), timeout=CASE_TIMEOUT_S)
         return 1
     except AssertionError as error:
         print(f"  run failed {case_id}: {str(error).splitlines()[0][:200]}")

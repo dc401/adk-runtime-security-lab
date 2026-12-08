@@ -173,9 +173,13 @@ def estimate(*suites: str, repeat: int = 1) -> float:
             f"{cases} live case runs × about ${per_case:.3f} each (gemini-3.8-flash for the agents and the judge, "
             f"prices in policy/pricing.yaml). The spend guard stops a run at ${float(os.environ.get('ERA_MAX_COST_USD', '2')):.2f}. "
             "New Google Cloud projects usually come with free credits.<br>"
-            "<b>While it runs:</b> one <code>done …</code> line appears as each case finishes (a case can take 20-60 seconds), "
-            "the cell shows <code>[*]</code>, and the circle top right is filled. Cells below it wait their turn: the notebook "
-            "runs one cell at a time. To stop early, press the ■ (interrupt) button; results so far are kept.")
+            "<b>While it runs:</b> a <code>done …</code> or <code>PASS</code>/<code>FAIL</code> line appears as each case finishes "
+            "(usually 20-60 seconds), and a <code>... still working on</code> line every minute while a slow case runs, so silence "
+            "never lasts long. On a day when Gemini answers slowly the time can double; an eval case that gets no answer is cut "
+            "off at 300 s and counted as a failure. To watch it live, in a Cloud Shell terminal tab: "
+            "<code>tail -f ~/adk-runtime-security-lab/logs/security_events.jsonl | cut -c1-160</code> (new lines = it's working). "
+            "The cell shows <code>[*]</code> and cells below it wait their turn. To stop early, press the ■ (interrupt) button; "
+            "results so far are kept.")
     return usd
 
 

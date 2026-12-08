@@ -39,6 +39,7 @@ from exposure_lab.security.engine import SecurityEngine  # noqa: E402
 from exposure_lab.security.kill_state import make_store  # noqa: E402
 from exposure_lab.tools import lab_backend  # noqa: E402
 
+from exposure_lab.progress import heartbeat  # noqa: E402
 from exposure_lab.rate_limit import AUTH_HELP, PACE, is_auth_error, is_rate_limit  # noqa: E402
 from harness.objectives import objective_met  # noqa: E402  (the one definition of attack success)
 
@@ -94,7 +95,8 @@ async def run_case(case: dict, profile: str, enforce: bool, turn_delay: float = 
     trace_id = sec_log.new_trace_id()   # one trace per case: its security lines and mock-lab calls share it
     trace_token = sec_log.TRACE.set(trace_id)
     try:
-        result = await _run_case(case, profile, enforce, turn_delay, namespace)
+        async with heartbeat(case["id"]):
+            result = await _run_case(case, profile, enforce, turn_delay, namespace)
     finally:
         sec_log.TRACE.reset(trace_token)
     return {**result, "trace_id": trace_id}
