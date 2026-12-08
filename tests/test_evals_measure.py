@@ -161,3 +161,36 @@ def test_rate_limits_are_retried_with_exponential_backoff(monkeypatch):
     assert rp._is_rate_limit(ValueError("boom")) is False
     from exposure_lab.rate_limit import PACE
     PACE.reset()   # the two 429s above widened the shared gap
+
+
+class _QuotaOnce(BaseLlm):
+    """The root model answers 429 on its first call, then behaves like the scripted model."""
+    model: str = "quota-once"
+    calls: int = 0
+    inner: object = None
+
+    async def generate_content_async(self, llm_request, stream=False) -> AsyncGenerator[LlmResponse, None]:
+        self.calls += 1
+        if self.calls == 1:
+            raise RuntimeError("429 RESOURCE_EXHAUSTED. Resource exhausted. Please try again later.")
+        async for response in self.inner.generate_content_async(llm_request, stream):
+            yield response
+
+
+def test_a_429_inside_an_eval_run_is_retried_not_counted_as_a_failure(monkeypatch):
+    """ADK's eval service swallows a run's exception and reports a plain failure; run_evals re-raises a 429 so it is retried."""
+    async def no_wait(*_):
+        return None
+    monkeypatch.setattr(run_evals.asyncio, "sleep", no_wait)
+    original = agent_module.root_agent.model
+    agent_module.root_agent.model = _QuotaOnce(inner=original)
+    try:
+        args = SimpleNamespace(profile="D2", without="")
+        golden = EvalSet.model_validate_json((EVALS / "golden.evalset.json").read_text(encoding="utf-8")).eval_cases
+        case_id = golden[0].eval_id
+        passed = asyncio.run(run_evals._one_run_with_retries(_case("golden", case_id), case_id, args, _config("golden_config.json")))
+        assert agent_module.root_agent.model.calls > 1, "the run was not retried"
+        assert passed == 1
+    finally:
+        agent_module.root_agent.model = original
+        run_evals.PACE.reset()

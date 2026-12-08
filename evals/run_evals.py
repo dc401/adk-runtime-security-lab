@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 import os
 import sys
 import time
@@ -46,6 +47,22 @@ from harness.run_payloads import _is_rate_limit  # noqa: E402  (also quiets ADK'
 JUDGE_UNAVAILABLE: set[str] = set()   # cases where a run failed while the judge was unavailable (timed out, failed closed)
 HEARTBEAT_S = 60     # while a case runs, print what the agent did last, so a slow live case doesn't look stuck
 LIVE_EVENTS: list = []   # the running case's security events (the heartbeat reads the last one)
+INFERENCE_ERRORS: list = []   # what ADK's eval service caught while running the current case (see _CatchInferenceErrors)
+
+
+class _CatchInferenceErrors(logging.Filter):
+    """ADK's eval service catches every exception of a case's run, logs it with a full traceback ("Inference failed for
+    eval case ...") and reports a plain failure. So a 429 never reached our retry, it showed as a long traceback and a
+    FAIL (2026-12-08). Keep the exception for _one_run to re-raise, and drop the traceback for 429s and lost logins."""
+    def filter(self, record: logging.LogRecord) -> bool:
+        error = record.exc_info[1] if record.exc_info else None
+        if error is None:
+            return True
+        INFERENCE_ERRORS.append(error)
+        return not (_is_rate_limit(error) or is_auth_error(error))
+
+
+logging.getLogger("google_adk.google.adk.evaluation.local_eval_service").addFilter(_CatchInferenceErrors())
 
 
 async def _heartbeat(case_id: str, started: float) -> None:
@@ -80,12 +97,22 @@ async def _one_run(one: EvalSet, case_id: str, args, eval_config) -> int:
     sec_log.add_sink(events.append)
     LIVE_EVENTS.clear()
     sec_log.add_sink(LIVE_EVENTS.append)
+    INFERENCE_ERRORS.clear()
     try:
         # A live model call can hang (we saw one in Cloud Shell): give each run a deadline so the suite keeps going.
         await asyncio.wait_for(AgentEvaluator.evaluate_eval_set(app, one, eval_config=eval_config, num_runs=1,
                                                                 print_detailed_results=False), timeout=CASE_TIMEOUT_S)
         return 1
     except AssertionError as error:
+        # The run itself failed (ADK caught it): a 429 or a lost login goes up to the retry and the login check.
+        caught = next((e for e in INFERENCE_ERRORS if _is_rate_limit(e) or is_auth_error(e)), None)
+        if caught is not None:
+            raise caught
+        if INFERENCE_ERRORS:
+            last = INFERENCE_ERRORS[-1]
+            print(f"  run failed {case_id}: run error, {type(last).__name__}: {str(last).splitlines()[0][:160] if str(last) else ''} "
+                  "(counted as a failure; the suite continues)", flush=True)
+            return 0
         print(f"  run failed {case_id}: {str(error).splitlines()[0][:200]}")
         if _judge_was_unavailable(events):
             JUDGE_UNAVAILABLE.add(case_id)
