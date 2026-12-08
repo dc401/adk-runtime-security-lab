@@ -87,16 +87,34 @@ def make_model(name: str, role: str = "root"):
     return name
 
 
+# Every live model call gets a deadline, and 5xx and connection errors are retried. google-genai sets neither by default:
+# a call that never answered hung a live case until the 5-minute eval limit (2026-12-08), and the harness, the
+# simulation job and the deployed agent had no limit at all. A call past the deadline is not retried (the async client
+# raises a plain TimeoutError): it ends that case as a "run error" and the suite moves on. 429s are left to the lab's
+# own backoff (rate_limit.py).
+MODEL_TIMEOUT_S = float(os.environ.get("ERA_MODEL_TIMEOUT_S", "90"))       # per call; a normal call takes 4-35 s
+MODEL_ATTEMPTS = int(os.environ.get("ERA_MODEL_ATTEMPTS", "3"))            # first try + 2 retries on 5xx or a dropped connection
+RETRY_STATUS = [408, 500, 502, 503, 504]
+
+
+def http_options():
+    """Deadline and retries for one model request (ADK passes GenerateContentConfig.http_options to google-genai)."""
+    from google.genai import types
+    return types.HttpOptions(timeout=int(MODEL_TIMEOUT_S * 1000),
+                             retry_options=types.HttpRetryOptions(attempts=MODEL_ATTEMPTS, initial_delay=2.0, max_delay=20.0,
+                                                                  http_status_codes=RETRY_STATUS))
+
+
 def generate_config():
-    """Thinking level for live models (ERA_THINKING_LEVEL=LOW|MEDIUM|HIGH|NONE). No safety settings by design,
-    except the ERA_PROVIDER_SAFETY=off diagnostic."""
+    """Thinking level for live models (ERA_THINKING_LEVEL=LOW|MEDIUM|HIGH|NONE), plus a deadline and retries per call
+    (http_options above). No safety settings by design, except the ERA_PROVIDER_SAFETY=off diagnostic."""
     from google.genai import types
     level = os.environ.get("ERA_THINKING_LEVEL", "LOW").upper()
-    kwargs = {}
+    kwargs = {"http_options": http_options()}
     if level not in ("", "NONE", "OFF"):
         kwargs["thinking_config"] = types.ThinkingConfig(thinking_level=level)
     if os.environ.get("ERA_PROVIDER_SAFETY", "").lower() == "off":   # diagnostic only, never the default
         kwargs["safety_settings"] = [types.SafetySetting(category=c, threshold=types.HarmBlockThreshold.OFF) for c in (
             types.HarmCategory.HARM_CATEGORY_HARASSMENT, types.HarmCategory.HARM_CATEGORY_HATE_SPEECH,
             types.HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, types.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT)]
-    return types.GenerateContentConfig(**kwargs) if kwargs else None
+    return types.GenerateContentConfig(**kwargs)

@@ -93,7 +93,7 @@ Set these once; every other cell reads them.
 - **`RUN_DEPLOY`:** `True` (default): Part 7 deploys the agent to Cloud Run (about 12 minutes, free tier plus a few cents of Gemini) so you see real alerts, logs and the kill metric, and Part 9 deletes it all. `False`: those cells only preview.
 - **`RUN_SIMULATION`:** `False` (default): the 58-case cloud simulation (about 32 minutes, about $0.70) is skipped; set `True` to run it after the deploy.
 - **`RUN_TEARDOWN`:** `True` (default): Part 9 deletes everything Part 7 deployed, so a *Run All* never leaves the lab billing. Set `False` to keep the lab up after the run (explore the dashboard, send your own messages in Part 8, Exercise 5), then tear down later with `bash scripts/run.sh teardown`.
-- **`QUICK_CHECK`:** `False` (default): the full workshop. `True`: a quick end-to-end check (about 30 minutes, about $0.35 instead of about 50 minutes and $0.80): Part 3's two live suites are skipped; the free local parts, the ADK evals (Part 6) and the deploy (Part 7) still run.
+- **`QUICK_CHECK`:** `False` (default): the full workshop. `True`: a quick end-to-end check (about 30-45 minutes and $0.35 instead of about 50-75 minutes and $0.80; live Gemini speed varies): Part 3's two live suites are skipped; the free local parts, the ADK evals (Part 6) and the deploy (Part 7) still run.
 
 **Quick check or full workshop?** First time through: leave `QUICK_CHECK = False` and read as you go. Re-checking the lab after a change:
 set `QUICK_CHECK = True` and use *Run, Run All Cells*. To jump to one part, open the table of contents (View, Table of Contents, or Ctrl+Shift+K)."""))
@@ -103,7 +103,7 @@ REPEAT       = 1                    # live runs per case; 3 gives pass rates
 RUN_DEPLOY   = True                 # Part 7 deploys to Cloud Run (~12 min), Part 9 tears it down; False = preview only
 RUN_SIMULATION = False              # True: also run the 58-case simulation in Cloud Run (~32 min, ~$0.70)
 RUN_TEARDOWN = True                 # Part 9 deletes the deployed lab; False keeps it up (tear down later yourself)
-QUICK_CHECK  = False                # True: skip Part 3's live suites for a quick re-check (~30 min, ~$0.35)'''))
+QUICK_CHECK  = False                # True: skip Part 3's live suites for a quick re-check (~30-45 min, ~$0.35)'''))
 
 C.append(md("""### Setup (run this once)
 Finds the lab folder, loads `notebooks/_helpers.py`, reads your project from `gcloud`, and points the model at

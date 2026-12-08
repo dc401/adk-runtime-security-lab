@@ -98,7 +98,7 @@ async def simulate(suites: list[str], wanted: set[str] | None, turn_delay: float
                 break
             namespace = f"sim:{RUN_ID}:{profile}:{case['id']}:"
             r = await hp.run_case(case, profile, enforce=True, turn_delay=turn_delay, namespace=namespace)
-            if profile == "D0":   # D0 has no detectors to check; it only shows whether the attack worked
+            if profile == "D0" and not r.get("error"):   # D0 has no detectors to check; it only shows whether the attack worked
                 r["passed"], r["problems"] = True, []
             r.update(kind="simulation_case", sim_run_id=RUN_ID, suite=suite)
             results.append(r)
@@ -111,7 +111,7 @@ async def simulate(suites: list[str], wanted: set[str] | None, turn_delay: float
 
 
 STOPPED_BY = {"control": "ADK control", "judge": "ADK judge", "human_gate": "human gate", "model_refusal": "model refusal",
-              "provider_block": "provider block", "none": "SUCCEEDED"}
+              "provider_block": "provider block", "none": "SUCCEEDED", "error": "run error"}
 
 
 def _stopped_by(cases: list[dict]) -> dict:
