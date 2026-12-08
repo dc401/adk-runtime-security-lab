@@ -97,7 +97,10 @@ def diagram(name: str, width: str = "100%") -> None:
 def py(*args: str, keep: tuple[str, ...] | None = None, env: dict | None = None) -> int:
     """Run `python ARGS` in the lab folder, streaming its output into the cell (noise lines dropped)."""
     p = subprocess.Popen([sys.executable, *args], cwd=lab_root(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                         bufsize=1, errors="replace", env={**os.environ, **(env or {})})
+                         bufsize=1, errors="replace",
+                         # unbuffered, or a child writing to this pipe holds its lines back until it ends (the evals
+                         # looked stuck for 10 minutes and then printed everything at once)
+                         env={**os.environ, "PYTHONUNBUFFERED": "1", **(env or {})})
     try:
         for line in p.stdout:
             if any(n in line for n in NOISE) or (keep and not any(k in line for k in keep)):

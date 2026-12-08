@@ -3,13 +3,21 @@
   python notebooks/_build_notebook.py        # from the lab folder; then run the checks in notebooks/README.md
 """
 import html
+import re
 import sys
 from pathlib import Path
 
 import nbformat as nbf
 
 root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
-md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
+code = nbf.v4.new_code_cell
+
+
+def md(text: str):
+    """A Markdown cell. Jupyter reads $...$ as LaTeX math, which mangled the cost tables ($0 ... $0 became one formula):
+    escape every $ outside `code spans`."""
+    parts = re.split(r"(`[^`]*`)", text)
+    return nbf.v4.new_markdown_cell("".join(p if p.startswith("`") else re.sub(r"(?<!\\)\$", r"\\$", p) for p in parts))
 C = []
 
 
