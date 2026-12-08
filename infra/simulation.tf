@@ -64,6 +64,11 @@ resource "google_cloud_run_v2_job" "simulation" {
           name  = "SEC_GCP_PROJECT"
           value = var.project_id
         }
+        env { # a batch run, nobody waits on it: give the judge Cloud Shell's 30 s, not the deployed agent's 15 s, so a slow
+          #       live answer fails closed less often (a fail-closed block is not a judge decision)
+          name  = "SEC_JUDGE_TIMEOUT"
+          value = "30"
+        }
         env {
           name  = "SEC_LOG_TTL_DAYS"
           value = tostring(var.log_ttl_days)

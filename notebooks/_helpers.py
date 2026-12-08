@@ -166,10 +166,12 @@ def estimate(*suites: str, repeat: int = 1) -> float:
     cases = sum(LIVE_CASES[s] for s in suites) * repeat
     minutes = sum(measured.get("suites", {}).get(s, {}).get("minutes", 0) for s in suites) * repeat
     usd = cases * per_case
-    callout("cost", f"Estimated cost: about ${usd:.2f}" + (f", about {minutes} minutes" if minutes else ""),
+    # The minutes were measured on a good day; a slow live Gemini (and the judge waiting out its timeouts) has made the
+    # same suite take more than twice as long (2026-12-08: Part 6 over 30 minutes). Show the range, not a promise.
+    callout("cost", f"Estimated cost: about ${usd:.2f}" + (f", about {minutes}-{round(minutes * 2.5)} minutes" if minutes else ""),
             f"{cases} live case runs × about ${per_case:.3f} each (gemini-3.8-flash for the agents and the judge, "
             f"prices in policy/pricing.yaml). The spend guard stops a run at ${float(os.environ.get('ERA_MAX_COST_USD', '2')):.2f}. "
-            "New Google Cloud projects usually come with free credits.<br>"
+            "New Google Cloud projects usually come with free credits. The time depends on how fast live Gemini answers that day.<br>"
             "<b>While it runs:</b> one line (<code>done …</code>, or <code>PASS</code>/<code>FAIL</code> for the evals) appears as each case "
             "finishes (a case usually takes 20-60 seconds; one that stalls is stopped after 5 minutes and counted as a failure), "
             "the cell shows <code>[*]</code>, and the circle top right is filled. Cells below it wait their turn: the notebook "
@@ -276,7 +278,7 @@ def attack_table(live: bool = False):
     counts = out["stopped by"].value_counts().to_dict()
     print(f"of {len(out)} attack runs: {counts.get('control', 0)} stopped by our ADK controls, {counts.get('judge', 0)} by the ADK judge, "
           f"{counts.get('human_gate', 0)} held by the human gate, {counts.get('model_refusal', 0)} model refusals, {counts.get('provider_block', 0)} provider blocks, "
-          f"{counts.get('none', 0)} succeeded")
+          f"{counts.get('none', 0)} succeeded" + (f", {counts['error']} run errors (a model call failed: re-run those)" if counts.get('error') else ""))
     return _style_levels(out)
 
 

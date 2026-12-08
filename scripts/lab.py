@@ -588,6 +588,12 @@ def teardown(yes: bool = False, what_if: bool = False, purge_logs: bool = False,
     tf = terraform()
     if not logged_in():
         return False
+    if deploy_running() and not what_if:
+        # Part 7 runs the deploy in the background: destroying under it races Terraform's lock, and the deploy would
+        # re-create what was just deleted.
+        mark(False, "a deploy is still running (the Part 7 cell or another terminal): wait for it to finish (bash scripts/status.sh), "
+                    "or stop it with  pkill -f 'scripts/lab.py deploy' , then run teardown again")
+        return False
     if not TF_STATE.exists() and not (INFRA / "terraform.tfstate").exists():
         mark(True, "no Terraform state: checking the project by label and name instead")
         return cleanup_lab(execute=yes and fallback, what_if=what_if)
@@ -649,7 +655,9 @@ def cleanup_lab(execute: bool, what_if: bool = False) -> bool:
         log("   falling back to scripts/cleanup_lab.py (finds the lab by label and name, no Terraform state needed)")
         reset_progress("cleanup")
         return sh([PY, "scripts/cleanup_lab.py", "--project", project(), "--execute", "--yes", project()]) == 0
-    sh([PY, "scripts/cleanup_lab.py", "--project", project()])
+    if sh([PY, "scripts/cleanup_lab.py", "--project", project(), "--fail-if-found"]) == 0:
+        mark(True, "nothing of the lab is left in the project")   # e.g. a teardown run twice, or after a cleanup
+        return True
     log("   To delete what's listed:  bash scripts/cleanup_lab.sh --execute")
     return False
 

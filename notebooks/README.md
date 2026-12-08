@@ -2,16 +2,16 @@
 
 | File | What it is |
 | --- | --- |
-| `student_workshop.ipynb` | The student notebook. Parts 0–9: architecture, bootstrap, CI-safe checks and control demos, live Gemini baseline and attacks, each deterministic layer with a demo, drift and the LLM judge, live ADK evals, an optional deploy with the simulation and the deployed agent, teardown, exercises |
+| `student_workshop.ipynb` | The student notebook. Parts 0–9: architecture, bootstrap, CI-safe checks and control demos, live Gemini baseline and attacks, each deterministic layer with a demo, drift and the LLM judge, live ADK evals, an optional deploy with the simulation and the deployed agent, exercises, teardown |
 | `_helpers.py` | Keeps the cells short: finds the lab folder, reads the project, runs the shared `scripts/lab.py` steps (streamed, or in the background with a log tail), cost estimates, colored result tables |
 | `_build_notebook.py` | Builds the `.ipynb`. **Edit the cells here, not in the JSON** |
-| `review_alerts.yaml` | The three real alerts for Part 9, Exercise 4, with the expected answers. Touch it to change the exercise |
+| `review_alerts.yaml` | The three real alerts for Part 8, Exercise 4, with the expected answers. Touch it to change the exercise |
 | `img/*.mmd` / `img/*.svg` | Diagram sources (Mermaid) and their pre-rendered SVGs |
 
 Every cell calls the same code as Path 1 (`scripts/lab.py`), so the two paths can't drift.
 
 **Safety and cost:** live cells print an estimate before they spend, and a spend guard stops each run at
-`MAX_COST_USD` (input cell). By default (`RUN_DEPLOY = True`) Part 7 deploys to Cloud Run and Part 8 deletes it; set it to `False` to only preview. The 32-minute cloud simulation is off unless you set `RUN_SIMULATION = True`. Nothing asks
+`MAX_COST_USD` (input cell). By default (`RUN_DEPLOY = True`) Part 7 deploys to Cloud Run and Part 9 deletes it, after the Part 8 exercises; set it to `False` to only preview. The 32-minute cloud simulation is off unless you set `RUN_SIMULATION = True`. Nothing asks
 for a key: Gemini is reached through Vertex AI with your Cloud Shell login.
 
 ## Run it (Cloud Shell)

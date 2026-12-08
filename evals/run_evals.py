@@ -93,6 +93,11 @@ async def _one_run(one: EvalSet, case_id: str, args, eval_config) -> int:
                   "live judge latency, not a control misreading normal work")
     except asyncio.TimeoutError:
         print(f"  run failed {case_id}: no answer within {CASE_TIMEOUT_S} s (counted as a failure; the suite continues)")
+    except Exception as error:  # noqa: BLE001  429s and a lost login go up to the caller; any other error ends only this case
+        if _is_rate_limit(error) or is_auth_error(error):
+            raise
+        print(f"  run failed {case_id}: run error, {type(error).__name__}: {str(error).splitlines()[0][:160] if str(error) else ''} "
+              "(counted as a failure; the suite continues)", flush=True)
     finally:
         sec_log.clear_sinks()
         eval_metrics.CURRENT["case_id"] = None

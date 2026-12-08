@@ -16,5 +16,5 @@ One file per rule, named ERA-NNN_short_name.yaml. Each rule says which ADK hook 
 | ERA-060..062 | Tool forging: forged calls in output or arguments, argument smuggling |
 
 **Add a rule:** copy a similar file to the next free id (for example ERA-070_my_rule.yaml),
-change `match` and `tests`, then `bash scripts/run.sh rules-test`. The notebook's Part 9 walks
+change `match` and `tests`, then `bash scripts/run.sh rules-test`. The notebook's Part 8 walks
 through it. Every rule and its tags are listed in `START_HERE.html`, section 4.

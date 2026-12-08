@@ -95,5 +95,5 @@ without asking. Review them inline, as they happen.
   it was a campaign, then switch containment back on with `.venv/bin/python scripts/safe_mode.py off --project PROJECT`.
 
 ## 4. Practise it
-The notebook's Part 9, Exercise 4, gives you three real alerts from our runs to classify as true or false positives, and
+The notebook's Part 8, Exercise 4, gives you three real alerts from our runs to classify as true or false positives, and
 checks your answers.
