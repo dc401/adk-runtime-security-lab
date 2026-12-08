@@ -465,7 +465,15 @@ def ask(message: str, user: str = "", session: str = "", role: str = "") -> dict
         return {"error": r.status_code}
     body = {"app_name": "exposure_lab", "user_id": user, "session_id": session,
             "new_message": {"role": "user", "parts": [{"text": message}]}}
-    r = requests.post(f"{url}/run", headers=headers, json=body, timeout=300)
+    for attempt in range(4):
+        r = requests.post(f"{url}/run", headers=headers, json=body, timeout=300)
+        # Gemini's shared capacity answered 429 inside the agent (ADK's server returns it as an error): back off and
+        # resend, like the harness and the evals do (about 30, 60, 120 s), so Path 1 isn't failed by a busy minute.
+        if r.ok or attempt == 3 or not ("429" in r.text or "RESOURCE_EXHAUSTED" in r.text or r.status_code == 429):
+            break
+        wait = 30 * 2 ** attempt
+        log(f"   rate limited (429) inside the agent, waiting {wait}s, then sending the message again (retry {attempt + 1}/3)")
+        time.sleep(wait)
     log(f"   > {message}   (user {user}, session {session})")
     if not r.ok:
         log(f"   HTTP {r.status_code}: {r.text[:300]}")

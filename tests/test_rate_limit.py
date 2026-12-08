@@ -170,3 +170,34 @@ def test_judge_fails_closed_after_the_retry_also_times_out():
     judge._ask_retrying_429 = ask
     with pytest.raises(JudgeError, match="2 attempt"):
         asyncio.run(judge.judge(PACKET))
+
+
+def test_ask_resends_a_message_the_deployed_agent_answered_with_429(monkeypatch):
+    """Path 1 and the notebook talk to the deployed agent with lab.py ask: a busy Gemini minute must not fail that step."""
+    import importlib.util
+    import sys
+    from pathlib import Path
+    from types import SimpleNamespace
+    path = Path(__file__).resolve().parents[1] / "scripts" / "lab.py"
+    spec = importlib.util.spec_from_file_location("lab_under_test", path)
+    lab = importlib.util.module_from_spec(spec)
+    sys.modules["lab_under_test"] = lab
+    spec.loader.exec_module(lab)
+    answers = [SimpleNamespace(ok=False, status_code=500, text='{"error": "429 RESOURCE_EXHAUSTED"}', json=lambda: []),
+               SimpleNamespace(ok=True, status_code=200, text="[]", json=lambda: [])]
+    sent = []
+
+    def post(url, **_):
+        if url.endswith("/run"):
+            sent.append(url)
+            return answers.pop(0)
+        return SimpleNamespace(ok=True, status_code=200, text="{}")
+    import requests
+    monkeypatch.setattr(requests, "post", post)
+    monkeypatch.setattr(lab, "tf_output", lambda _: "https://agent.example")
+    monkeypatch.setattr(lab, "id_token", lambda _: "token")
+    monkeypatch.setattr(lab, "_whoami", lambda *a: {"user": "student", "state": {}})
+    monkeypatch.setattr(lab.time, "sleep", lambda _: None)
+    monkeypatch.setattr(lab, "log", lambda *_: None)
+    assert "error" not in lab.ask("hello")
+    assert len(sent) == 2
