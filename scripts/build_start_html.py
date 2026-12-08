@@ -694,13 +694,13 @@ def _cost_rows(d: dict) -> str:
     m = d["measured"]
     names = {"baseline": "Live baseline", "attacks": "Live attacks", "evals": "ADK evals (live)", "simulation": "Cloud simulation job (live)",
              "deployed_agent": "Deployed agent (3 requests)"}
-    rows = [f"<tr><td>{E(names[k])}</td><td>{v['cases']}</td><td>{v['model_calls']}</td><td>${v['usd']:.2f}</td><td>{v['minutes']} min</td></tr>"
+    rows = [f"<tr><td>{E(names[k])}</td><td>{v['cases']}</td><td>{v['model_calls']}</td><td>${v['usd']:.2f}</td><td>{v['minutes']}-{round(v['minutes'] * 2.5)} min</td></tr>"
             for k, v in m["suites"].items()]
     p1, p2 = m["paths"]["path1"], m["paths"]["path2"]
     rows.append(f"<tr class=\"total\"><td><strong>Path 1</strong> (everything once)</td><td></td><td></td><td><strong>${p1['usd']:.2f}</strong> "
-                f"(upper bound ${p1['upper_bound_usd']:.2f})</td><td>{p1['minutes']} min</td></tr>")
-    rows.append(f"<tr class=\"total\"><td><strong>Path 2</strong> (every cell once, with deploy)</td><td></td><td></td><td><strong>${p2['usd']:.2f}</strong> "
-                f"(upper bound ${p2['upper_bound_usd']:.2f})</td><td>{p2['minutes']} min</td></tr>")
+                f"(upper bound ${p1['upper_bound_usd']:.2f})</td><td>{p1['minutes']}-{2 * p1['minutes']} min</td></tr>")
+    rows.append(f"<tr class=\"total\"><td><strong>Path 2</strong> (every cell once, with the deploy and the simulation)</td><td></td><td></td><td><strong>${p2['usd']:.2f}</strong> "
+                f"(upper bound ${p2['upper_bound_usd']:.2f})</td><td>{p2['minutes']}-{2 * p2['minutes']} min</td></tr>")
     return "".join(rows)
 
 

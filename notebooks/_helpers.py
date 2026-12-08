@@ -220,7 +220,10 @@ def evidence(minutes: int = 120) -> None:
 def load_results(suite: str, profile: str, live: bool = False):
     """Load the newest results/<suite>_<profile>[_model].jsonl as a DataFrame."""
     import pandas as pd
-    pattern = f"{suite}_{profile}_*.jsonl" if live else f"{suite}_{profile}.jsonl"
+    model = os.environ.get("ERA_MODEL", "")
+    # a live run tags its file with the model; MODEL = "scripted" (the plumbing check) writes the untagged name
+    pattern = f"{suite}_{profile}_{model}.jsonl" if live and model and model != "scripted" else (
+        f"{suite}_{profile}_*.jsonl" if live and not model else f"{suite}_{profile}.jsonl")
     files = sorted((lab_root() / "results").glob(pattern), key=lambda p: p.stat().st_mtime)
     files = [f for f in files if "observe" not in f.name]
     if not files:

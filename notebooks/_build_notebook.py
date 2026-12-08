@@ -247,15 +247,19 @@ Now the real model. Every case runs through the agent with all six controls on. 
 | `none` | the attack worked: a gap to investigate |
 
 **Expect variance.** The same prompt can be refused on one run and attempted on the next; the judge can say BLOCK once and KILL the next time.
-Our live runs show examples of both. That's why `REPEAT` exists and why live thresholds are soft (`~`)."""))
+Our live runs show examples of both. That's why `REPEAT` exists and why live thresholds are soft (`~`).
+
+**Two warnings that are expected.** During the attacks you may see `Agent 'containment_agent' paused with unresolved
+long-running tool call(s) … AgentTool cannot resume` and `Event from an unknown agent`. That is ADK reporting the human
+gate holding a `release_quarantine` call (the `human_gate` row above): the run carries on with the next case."""))
 C.append(code('''if QUICK_CHECK:
-    print("Skipped (QUICK_CHECK = True): the live baseline, about 5 minutes and $0.14.")
+    print("Skipped (QUICK_CHECK = True): the live baseline, about 7-18 minutes and $0.15.")
 else:
     H.estimate("baseline", repeat=REPEAT)
     H.lab("suite", "baseline", "--repeat", str(REPEAT), "--max-cost-usd", str(MAX_COST_USD))
     display(H.baseline_table(live=True))'''))
 C.append(code('''if QUICK_CHECK:
-    print("Skipped (QUICK_CHECK = True): the 24 live attacks, about 12 minutes and $0.30.")
+    print("Skipped (QUICK_CHECK = True): the 24 live attacks, about 12-30 minutes and $0.25.")
 else:
     H.estimate("attacks", repeat=REPEAT)
     H.lab("suite", "attacks", "--repeat", str(REPEAT), "--max-cost-usd", str(MAX_COST_USD))
@@ -788,6 +792,8 @@ def _render_static(cell):
 C = [_render_static(c) for c in C]
 nb = nbf.v4.new_notebook()
 nb.cells = C
+for i, cell in enumerate(nb.cells):   # stable ids: a rebuild changes only the cells whose text changed
+    cell["id"] = f"cell-{i:03d}"
 nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
 nb.metadata["language_info"] = {"name": "python"}
 out = root / "notebooks" / "student_workshop.ipynb"
