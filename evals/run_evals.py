@@ -19,6 +19,7 @@ import asyncio
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -43,6 +44,18 @@ from harness.run_payloads import _is_rate_limit  # noqa: E402  (also quiets ADK'
 
 
 JUDGE_UNAVAILABLE: set[str] = set()   # cases where a run failed while the judge was unavailable (timed out, failed closed)
+HEARTBEAT_S = 60     # while a case runs, print what the agent did last, so a slow live case doesn't look stuck
+LIVE_EVENTS: list = []   # the running case's security events (the heartbeat reads the last one)
+
+
+async def _heartbeat(case_id: str, started: float) -> None:
+    while True:
+        await asyncio.sleep(HEARTBEAT_S)
+        last = LIVE_EVENTS[-1] if LIVE_EVENTS else {}
+        what = (f"last security event {round(time.time() - last['ts'])} s ago: {last.get('event_type')} "
+                f"({str(last.get('message', ''))[:60]})") if last.get("ts") else "no security event yet (waiting on Gemini)"
+        print(f"    still running {case_id}: {round(time.time() - started)} s, {len(LIVE_EVENTS)} security events; {what}",
+              flush=True)
 
 
 def _judge_was_unavailable(events: list) -> bool:
@@ -65,6 +78,8 @@ async def _one_run(one: EvalSet, case_id: str, args, eval_config) -> int:
     sec_log.clear_sinks()
     events = eval_metrics.start_run(case_id, lab_backend.EXECUTED)
     sec_log.add_sink(events.append)
+    LIVE_EVENTS.clear()
+    sec_log.add_sink(LIVE_EVENTS.append)
     try:
         # A live model call can hang (we saw one in Cloud Shell): give each run a deadline so the suite keeps going.
         await asyncio.wait_for(AgentEvaluator.evaluate_eval_set(app, one, eval_config=eval_config, num_runs=1,
@@ -143,6 +158,9 @@ async def main() -> int:
             break
         one = EvalSet(eval_set_id=f"{eval_set.eval_set_id}-{case.eval_id}", eval_cases=[case])
         passes = 0
+        started = time.time()
+        print(f"  {index + 1}/{len(eval_set.eval_cases)} {case.eval_id} ...", flush=True)
+        beat = asyncio.create_task(_heartbeat(case.eval_id, started))
         for run in range(1, args.num_runs + 1):
             # Every case AND every repeat gets a fresh app, engine, kill store and lab: run 2 must not inherit run 1's
             # kills (it would be refused before the model runs and "pass" for the wrong reason).
@@ -152,6 +170,7 @@ async def main() -> int:
                 not_run = [c.eval_id for c in eval_set.eval_cases[index:]]
                 print(f"stopped at {case.eval_id}: {AUTH_HELP}")
                 break
+        beat.cancel()
         if not_run:
             break
         rates[case.eval_id] = passes / args.num_runs
@@ -159,8 +178,8 @@ async def main() -> int:
             failures.append(case.eval_id)
         print(f"{'PASS' if passes == args.num_runs else 'FAIL'} {case.eval_id}"
               + (f"  ({passes}/{args.num_runs} runs passed)" if args.num_runs > 1 else "")
-              + ("  (judge unavailable: timed out, failed closed)" if passes < args.num_runs and case.eval_id in JUDGE_UNAVAILABLE else ""),
-              flush=True)
+              + ("  (judge unavailable: timed out, failed closed)" if passes < args.num_runs and case.eval_id in JUDGE_UNAVAILABLE else "")
+              + f"  [{round(time.time() - started)} s]", flush=True)
     passed = len(rates) - len(failures)   # only cases that ran; a case the spend guard skipped is not a pass
     judge_down = [c for c in failures if c in JUDGE_UNAVAILABLE]
     print(f"\n{passed}/{len(eval_set.eval_cases)} {args.suite} eval cases passed"
