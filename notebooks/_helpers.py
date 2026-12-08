@@ -98,11 +98,20 @@ def py(*args: str, keep: tuple[str, ...] | None = None, env: dict | None = None)
     """Run `python ARGS` in the lab folder, streaming its output into the cell (noise lines dropped)."""
     p = subprocess.Popen([sys.executable, *args], cwd=lab_root(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                          bufsize=1, errors="replace", env={**os.environ, **(env or {})})
-    for line in p.stdout:
-        if any(n in line for n in NOISE) or (keep and not any(k in line for k in keep)):
-            continue
-        print(line, end="", flush=True)
-    return p.wait()
+    try:
+        for line in p.stdout:
+            if any(n in line for n in NOISE) or (keep and not any(k in line for k in keep)):
+                continue
+            print(line, end="", flush=True)
+        return p.wait()
+    except KeyboardInterrupt:   # the ■ button: stop the step too, so a live suite doesn't keep spending in the background
+        p.terminate()
+        try:
+            p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+        print("\n(interrupted: the step was stopped; results written so far are kept)", flush=True)
+        raise
 
 
 def lab(*args: str, keep: tuple[str, ...] | None = None, env: dict | None = None) -> int:
