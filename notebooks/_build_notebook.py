@@ -468,7 +468,13 @@ becomes one case in the generated [evals/attacks.evalset.json](../evals/attacks.
 `attack_contained` is our own metric, a plain Python function in [exposure_lab/eval_metrics.py](../exposure_lab/eval_metrics.py)
 (ADK calls it after each case; it reads what really happened in that run: the security log and the tool calls that reached the fake lab). The baseline uses [golden_live_config.json](../evals/golden_live_config.json), and
 the runner is [evals/run_evals.py](../evals/run_evals.py). All files and options: [evals/README.md](../evals/README.md).
-ADK's own docs: [evaluation](https://adk.dev/evaluate/) (eval sets, built-in criteria, the `adk eval` CLI and the web UI)."""))
+ADK's own docs: [evaluation](https://adk.dev/evaluate/) (eval sets, built-in criteria, the `adk eval` CLI and the web UI).
+
+**Is it still working?** The next cell prints a `1/10 base_01_… ...` line when each case starts and `PASS`/`FAIL` with its
+seconds when it ends. A case that runs longer than a minute prints a `still running …` line every 60 s with the last thing
+the agent did. A live case usually takes 20-60 s; one that stalls is stopped after 5 minutes and counted as a failure, so
+the suite always moves on. To watch every security event as it happens, open a second terminal (File → New → Terminal) and run
+`cd ~/adk-runtime-security-lab && tail -f logs/security_events.jsonl | cut -c1-160` (Ctrl+C stops watching, not the run)."""))
 C.append(code('''H.estimate("evals", repeat=REPEAT)
 H.lab("evals", "--repeat", str(REPEAT), "--max-cost-usd", str(MAX_COST_USD))'''))
 # ------------------------------------------------------------------ part 7
