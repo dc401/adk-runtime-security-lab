@@ -570,12 +570,12 @@ def _steps_t(d: dict) -> list[str]:
              "<p>Changes nothing. It runs <code>terraform plan -destroy</code> and checks that every resource in it is one the lab manages: "
              "it aborts if it would ever delete a project, folder, organization or secret.</p>"
              + code({"bash": "bash scripts/teardown.sh --what-if"},
-                    "━━ 9 · Teardown\n   47 lab resources to destroy\n   ! what-if: would destroy 47 resources (nothing was destroyed)\n=== what remains after teardown\n  ...")),
+                    "━━ 9 · Teardown\n   51 lab resources to destroy\n   ! what-if: would destroy 51 resources (nothing was destroyed)\n=== what remains after teardown\n  ...")),
         step("t2", "Tear down (6-8 minutes)",
              "<p>Type <code>teardown</code> to confirm. It retries network blips up to 5 times and ends with the \"what remains\" report.</p>"
              + code({"bash": "bash scripts/teardown.sh"},
                     "   Type teardown to delete the lab resources now (Ctrl+C keeps them): teardown\n"
-                    "   Destroy complete! Resources: 47 destroyed.\n   ✔ teardown complete; wait about 5 min before deploying again (Firestore name reuse)\n"
+                    "   Destroy complete! Resources: 51 destroyed.\n   ✔ teardown complete; wait about 5 min before deploying again (Firestore name reuse)\n"
                     "=== what remains after teardown\n  lab resources: none (no era-* services, jobs or service accounts)\n"
                     "  logs: entries already written stay in the _Default bucket until its retention ends (30 days by default; ...)\n"
                     "  APIs: left enabled on purpose (enabling costs nothing, and other workloads may use them).\n"
