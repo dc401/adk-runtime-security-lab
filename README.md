@@ -29,6 +29,11 @@ port 8080). It covers both paths step by step, costs, results, teardown, trouble
 ![Kill and block records in Firestore sec_alerts after a run](https://github.com/dc401/adk-runtime-security-lab/blob/main/runtime-control-results-firestore.png?raw=true)
 ![The mock lab service's request logs in Cloud Run](https://github.com/dc401/adk-runtime-security-lab/blob/main/cloud-run-mock-service-logs.png?raw=true)
 
+## Path 2 - Notebook Step by Step
+![enter image description here](https://github.com/dc401/adk-runtime-security-lab/blob/main/notebook-output-1.png?raw=true)
+
+![enter image description here](https://github.com/dc401/adk-runtime-security-lab/blob/main/notebook-output-2.png?raw=true)
+
 ## Get the lab
 Download [`adk-runtime-security-lab.zip`](https://github.com/dc401/adk-runtime-security-lab/raw/main/adk-runtime-security-lab.zip)
 (always the latest build of this repo), then in Cloud Shell upload it (⋮ menu → Upload) or fetch it directly:
